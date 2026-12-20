@@ -1,7 +1,7 @@
 'use strict';
 
 // Apenas recursos públicos da prévia estática. Ao trocar os arquivos, altere a versão.
-const VERSAO = 'v202703';
+const VERSAO = 'v202704';
 const raiz = new URL('./', self.location.href);
 const cacheDaPrevia = 'escala-altar-previa:' + encodeURIComponent(raiz.pathname) + ':' + VERSAO;
 const arquivos = [

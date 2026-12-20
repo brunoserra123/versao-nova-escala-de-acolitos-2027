@@ -9,14 +9,17 @@ if(typeof window.ESCALA_SERVIDOR!=='boolean'){
   return;
 }
 const shared=window.ESCALA_SERVIDOR,online=shared&&window.ESCALA_ONLINE===true;
+const acessoEquipe=online&&new URLSearchParams(window.location.search).get('acesso')==='equipe';
+const enderecoEquipe='https://brunoserra123.github.io/versao-nova-escala-de-acolitos-2027/?modo=online&acesso=equipe';
+const orientacao=acessoEquipe?'Acólitos e coroinhas entram com o código pessoal recebido da coordenação.':
+  'Use o código pessoal que você recebeu da coordenação.';
 const A=window.agenda,db=shared?window.escalaRede:window.escalaLocal;
 if(online){
   document.title='Escala do Altar 2027';
   $('accessTitle').textContent='Escala 2027';
-  $('accessText').textContent='Use o código pessoal que você recebeu da coordenação.';
+  $('accessText').textContent=orientacao;
   $('inviteLabel').textContent='Código pessoal';
-  $('examplesLink').hidden=false;
-  $('mailSwitch').hidden=false;
+  $('examplesLink').hidden=$('mailSwitch').hidden=acessoEquipe;
 }
 if(!shared&&window.location?.origin==='https://brunoserra123.github.io'){
   $('onlineLink').hidden=false;
@@ -125,9 +128,8 @@ function updateShared(signedOut=false){
 function metodoEmail(ativo,focar=true){
   if(!online)return;
   $('viaCode').hidden=ativo;$('viaEmail').hidden=!ativo;
-  $('mailSwitch').textContent=ativo?'Usar código pessoal':'Entrar com Gmail';
-  $('accessText').textContent=ativo?'Acesso da coordenação. Enviaremos um link para o Gmail cadastrado.':
-    'Use o código pessoal que você recebeu da coordenação.';
+  $('mailSwitch').textContent=ativo?'Usar código pessoal':'Coordenação · Entrar com Gmail';
+  $('accessText').textContent=ativo?'Acesso da coordenação. Enviaremos um link para o Gmail cadastrado.':orientacao;
   $('invite').value=$('coordEmail').value='';
   $('loginStatus').textContent='';$('loginStatus').className='';
   if(focar)$(ativo?'coordEmail':'invite').focus();
@@ -137,7 +139,7 @@ function travarEntrada(valor){
   if(online)for(const id of ['mailSend','mailSwitch','coordEmail','invite'])$(id).disabled=valor;
 }
 async function pedirEmail(){
-  if(!online||busy||user)return;
+  if(!online||acessoEquipe||busy||user)return;
   const campo=$('coordEmail'),email=campo.value.trim().toLowerCase(),aviso=$('loginStatus');
   aviso.className='';
   if(!/^[a-z0-9][a-z0-9.]{0,62}@gmail\.com$/.test(email)){
@@ -427,6 +429,7 @@ function coord(aba='painel',inicio=''){
   window.abrirCoordenacao({aba,inicio,mes:A.monthLabel(month),refMes:month,slots,nomes:people,rows:db.ler(),salvar:shared?gravar:save,avisar:notify,compartilhada:shared,online,
     gerarCodigos:online&&user&&db.coord?convites:undefined});
 }
+const tipoEquipe=tipo=>tipo==='coroinha'?'Coroinha':tipo==='acolito'?'Acólito':'Participante';
 function convites(){
   if(!online||!user||!db.coord)return;
   if(busy)return notify('Aguarde a atualização da escala.');
@@ -435,7 +438,18 @@ function convites(){
   const membros=db.membros(),novo=el('section','code-new');
   const label=el('label','fieldlabel','Nome do participante'),nome=el('input','field');
   label.htmlFor=nome.id='participantName';
-  nome.autocomplete='off';nome.autocapitalize='words';nome.maxLength=60;nome.placeholder='Nome e sobrenome';
+  nome.autocomplete='off';nome.autocapitalize='words';nome.maxLength=60;nome.placeholder='Nome ou apelido';
+  const tipos=el('div','type-picker');
+  tipos.setAttribute('role','group');tipos.setAttribute('aria-label','Tipo de participante');
+  let tipo='acolito';
+  const opcoes=['acolito','coroinha'].map(valor=>{
+    const opcao=button(tipoEquipe(valor),()=>{
+      tipo=valor;
+      for(const b of opcoes)b.setAttribute('aria-pressed',String(b===opcao));
+    });
+    opcao.setAttribute('aria-pressed',String(valor===tipo));return opcao;
+  });
+  tipos.append(...opcoes);
   const nota=el('p','muted');
   nota.id='nameNote';nota.setAttribute('role','status');nome.setAttribute('aria-describedby',nota.id);
   nome.oninput=()=>{nota.textContent='';nome.removeAttribute('aria-invalid');};
@@ -449,15 +463,15 @@ function convites(){
     else if(people.some(mesmo))nota.textContent='Nome já cadastrado. Acrescente outro sobrenome para diferenciar.';
     else nota.textContent='';
     if(nota.textContent){nome.setAttribute('aria-invalid','true');nome.focus();return;}
-    return manageInvitation('convidar',valor);
+    return manageInvitation('convidar',valor,tipo);
   }
   nome.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)criar();};
   const gerar=button('',criar,'cta invite-action');
   gerar.append(icon('plus'),el('span','','Gerar código'));
-  novo.append(label,nome,nota,gerar);
+  novo.append(tipos,label,nome,nota,gerar);
   const titulo=el('h3','date-title team-count','Participantes');
   titulo.append(el('span','',membros.length));
-  body.append(el('p','explain','Gere um código por pessoa e envie a cada participante apenas o seu.'),novo,titulo);
+  body.append(el('p','explain','Escolha a função e informe como a pessoa será chamada na escala. Não é preciso cadastrar e-mail.'),novo,titulo);
   if(!membros.length){
     body.append(el('p','muted team-empty','Quando você gerar o primeiro código, o nome aparecerá aqui.'));
     return;
@@ -469,9 +483,11 @@ function convites(){
   function filtrar(){
     const termo=clean(busca.value);
     lista.replaceChildren();
-    for(const membro of membros.filter(m=>clean(m.nome).includes(termo))){
+    for(const membro of membros.filter(m=>clean(m.nome+' '+tipoEquipe(m.tipo)).includes(termo))){
       const item=button('',()=>editInvitation(membro),'menu-row participant');
-      item.append(el('span','',membro.nome),el('small',membro.ativo?'access-active':'access-blocked',membro.ativo?'Ativo':'Bloqueado'),icon('right'));
+      const pessoa=el('span','participant-summary');
+      pessoa.append(el('span','',membro.nome),el('span','participant-type',tipoEquipe(membro.tipo)));
+      item.append(pessoa,el('small',membro.ativo?'access-active':'access-blocked',membro.ativo?'Ativo':'Bloqueado'),icon('right'));
       lista.append(item);
     }
     if(!lista.childElementCount)lista.append(el('p','muted team-empty','Nenhum participante encontrado.'));
@@ -480,9 +496,9 @@ function convites(){
   lupa.append(icon('search'),busca);
   body.append(lupa,lista);
 }
-function editInvitation({nome,ativo}){
+function editInvitation({nome,ativo,tipo}){
   dialog('Acesso à escala');
-  body.append(el('h3','participant-name',nome),el('p','explain',ativo?'Acesso ativo.':'Acesso bloqueado.'),
+  body.append(el('h3','participant-name',nome),el('p','explain',tipoEquipe(tipo)+(ativo?' · Acesso ativo.':' · Acesso bloqueado.')),
     button(ativo?'Renovar código':'Reativar com novo código',()=>{
       dialog(ativo?'Renovar código?':'Reativar acesso?');
       body.append(el('p','explain participant-name',ativo?
@@ -502,7 +518,7 @@ function invitationError(message){
     close();await sync('estado');if(user&&db.coord&&!offline)convites();
   },'cta'));
 }
-async function manageInvitation(acao,nome){
+async function manageInvitation(acao,nome,tipo){
   if(!online||!user||!db.coord||busy)return;
   busy=managing=true;
   dialog('Códigos da equipe');
@@ -510,7 +526,7 @@ async function manageInvitation(acao,nome){
   const status=el('p','explain','Atualizando o acesso…');status.setAttribute('role','status');body.append(status);
   let codigo;
   try{
-    codigo=await db.gerir(acao,nome);
+    codigo=await db.gerir(acao,nome,tipo);
     if(acao!=='bloquear'&&!codigo)throw Error('Não foi possível obter o novo código.');
   }catch(err){
     managing=false;
@@ -543,20 +559,26 @@ function showPersonalCode(nome,codigo,primeiro=false){
   const status=el('p','muted',primeiro?'Guarde o código antes de fechar. Ele aparece apenas uma vez.':
     'Copie o código antes de fechar. Se o perder, você poderá gerar outro na lista da equipe.');
   status.setAttribute('role','status');
-  const copiar=button('Copiar código',async()=>{
+  async function copiarAcesso(comLink){
     if(personalCode!==campo)return;
     try{
-      await navigator.clipboard.writeText(campo.value);
-      status.textContent=primeiro?'Código copiado. Guarde-o em um local seguro.':'Código copiado. Compartilhe somente com o participante.';
+      const texto=comLink?'Escala de Acólitos e Coroinhas 2027\n'+enderecoEquipe+'\n\nSeu código pessoal\n'+campo.value+'\n\nUse este código para entrar e não o compartilhe.':campo.value;
+      await navigator.clipboard.writeText(texto);
+      if(personalCode!==campo)return;
+      status.textContent=primeiro?'Código copiado. Guarde-o em um local seguro.':comLink?
+        'Link e código copiados. Cole na conversa particular da pessoa.':'Código copiado. Compartilhe somente com o participante.';
     }catch{
       if(personalCode!==campo)return;
       campo.focus();campo.select();status.textContent='Use a opção Copiar do seu aparelho.';
     }
-  },'cta invite-action');
+  }
+  const copiar=button('Copiar código',()=>copiarAcesso(false),primeiro?'cta invite-action':'outline');
   body.append(el('p','explain participant-name',primeiro?
     'A ativação foi concluída. Nas próximas vezes, entre com este novo código. Ele dá acesso à coordenação. Não o compartilhe.':
     'Este código é exclusivo de '+nome+'.'),
-    campo,status,copiar,primeiro?button('Já guardei o código',close,'outline'):button('Voltar à equipe',convites,'outline'));
+    campo,status);
+  if(!primeiro)body.append(button('Copiar link e código',()=>copiarAcesso(true),'cta invite-action'));
+  body.append(copiar,primeiro?button('Já guardei o código',close,'outline'):button('Voltar à equipe',convites,'quiet full'));
 }
 function about(){
   if(shared){
@@ -615,7 +637,7 @@ if(shared){
   $('invite').onkeydown=e=>{if(e.key==='Enter'&&!busy)login();};
   if(online){
     metodoEmail(false,false);
-    $('mailSwitch').onclick=()=>{if(!busy&&!user)metodoEmail($('viaEmail').hidden);};
+    $('mailSwitch').onclick=()=>{if(!acessoEquipe&&!busy&&!user)metodoEmail($('viaEmail').hidden);};
     $('mailSend').onclick=pedirEmail;
     $('coordEmail').onkeydown=e=>{if(e.key==='Enter')return pedirEmail();};
   }

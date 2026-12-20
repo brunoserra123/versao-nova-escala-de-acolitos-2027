@@ -93,6 +93,6 @@
       versao:estado.versao,nomeEsperado:estado.nome}),
     salvar:equipe,
     membros:()=>estado?.membros||[],
-    gerir:(acao,nome)=>solicitar(acao,{nome,versao:estado.versao,nomeEsperado:estado.nome})
+    gerir:(acao,nome,tipo)=>solicitar(acao,{nome,...(acao==='convidar'?{tipo}:{}),versao:estado.versao,nomeEsperado:estado.nome})
   });
 })();
