@@ -43,6 +43,7 @@ const icons={
  people:'M15 20v-1a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v1M12.5 7.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm4-3.7a4 4 0 0 1 0 7.4M18 14.5a5 5 0 0 1 4 4.9v.6',
  down:'m6 9 6 6 6-6',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',
  menu:'M4 6h16M4 12h16M4 18h16', close:'m6 6 12 12M6 18 18 6',
+ logout:'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
  check:'m5 12 4 4L19 6',plus:'M5 12h14M12 5v14',
  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v5m0-9v.3',
  settings:'M4 7h7m4 0h5M4 17h4m4 0h8M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM12 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
@@ -126,6 +127,7 @@ function updateShared(signedOut=false){
     $('welcomeTitle').className='welcome-name';
   }
   $('access').hidden=!!user;
+  $('logout').hidden=!user;
   $('goCoord').hidden=$('openRoles').hidden=!db.coord;
   if($('generateCodes'))$('generateCodes').hidden=!(online&&user&&db.coord);
   if(!user)return;
@@ -134,6 +136,7 @@ function updateShared(signedOut=false){
 }
 function travarEntrada(valor){
   busy=valor;$('login').disabled=valor;
+  $('logout').disabled=valor;
   if(online)$('googleLogin').disabled=$('invite').disabled=valor;
 }
 async function entrarGoogle(){
@@ -153,6 +156,7 @@ async function sync(acao,operacao,msg){
   const before=user;
   if(acao==='google')$('loginStatus').textContent='Verificando a conta Google…';
   if(acao==='entrar')$('loginStatus').textContent=online?'Validando seu código…':'Validando o convite…';
+  if(acao==='sair'){close();syncNote('Saindo da escala…');}
   if(acao==='marcar'||acao==='equipe')syncNote(online?'Salvando na Escala 2027…':'Salvando no servidor de teste…');
   if(acao==='marcar')close();
   try{
@@ -170,6 +174,8 @@ async function sync(acao,operacao,msg){
     if(!db.nome||err.status===401||(online&&acao==='sair')){
       if(before||acao==='sair')$('invite').value='';
       if(acao!=='estado'||err.status!==401||before)$('loginStatus').textContent=err.message;
+      if(online&&acao==='sair'&&err.status!==401)
+        $('loginStatus').textContent='Você saiu neste aparelho. Não foi possível confirmar a saída no servidor.';
       updateShared(true);
     }else{
       syncNote(err.message,true);
@@ -383,12 +389,16 @@ function repeat(){
   sel.onchange=populate;
   body.append(el('p','explain','Confira as datas de '+A.monthLabel(month).toLowerCase()+' em que você pode servir.'),label,sel,dates,ok);populate();
 }
+function sair(){
+  if(!shared||!user||busy)return;
+  return sync('sair',()=>db.sair());
+}
 function chooseName(){
   if(shared){
     dialog('Minha conta');
     body.append(el('p','explain',user+' · '+(db.coord?'Coordenação':'Participante')),
       el('p','explain',online?'Seu código pessoal identifica você na Escala 2027. Para usar outro código, saia desta conta.':'Sua identidade é definida pelo convite. Use outro navegador para testar uma segunda pessoa.'),
-      button('Sair desta conta',()=>sync('sair',()=>db.sair()),'outline'));
+      button('Sair desta conta',sair,'outline'));
     return;
   }
   dialog('Escolha seu nome');
@@ -641,6 +651,7 @@ setInterval(refresh,shared?15000:60000);
 if(shared){
   updateShared();
   $('login').onclick=login;
+  $('logout').onclick=sair;
   $('invite').onkeydown=e=>{if(e.key==='Enter'&&!busy)login();};
   if(online&&!acessoEquipe)$('googleLogin').onclick=entrarGoogle;
   if(online&&db.retornoGoogle)sync('google',()=>db.concluirGoogle());

@@ -275,15 +275,21 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
  .hero:has(.welcome-name):after{background:linear-gradient(95deg,#103e35 0%,#154d42ed 38%,#0e3f37b3 72%,#0c342d50)}
 }
 .meta{flex-wrap:wrap}
+#logout{justify-content:center;padding:0 13px;gap:6px;color:#90382e;border:1px solid #e6cdc8;background:#fff;font-weight:650}
+#logout .ico{display:block;width:17px;height:17px}
+@media(hover:hover){#logout:hover{background:#fff3ef;border-color:#cd9e96}}
 .meta:has(#generateCodes:not([hidden])){gap:4px 14px;margin-block:10px 16px}
 .meta:has(#generateCodes:not([hidden])) #demo{margin-right:auto}
 #generateCodes{justify-content:center;padding:9px 14px;background:var(--mint);border:1px solid #b8d9cc;color:var(--green);font-weight:650}
 @media(hover:hover){#generateCodes:hover{background:#d7eee4}}
 @media(max-width:620px){
- .meta:has(#generateCodes:not([hidden])){gap:0 8px;margin-top:2px}
- .meta:has(#generateCodes:not([hidden])) #demo{flex-basis:100%}
- .meta:has(#generateCodes:not([hidden])) #goCoord,#generateCodes{flex:1 1 0;justify-content:center;padding-inline:6px}
+ .meta:has(#generateCodes:not([hidden])){gap:8px;margin-top:8px}
+ .meta:has(#generateCodes:not([hidden])) #demo{order:-2;flex:1 0 calc(100% - 104px)}
+ .meta:has(#generateCodes:not([hidden])) #logout{order:-1}
+ .meta:has(#generateCodes:not([hidden])) #goCoord,#generateCodes{flex:1 1 45%;justify-content:center;padding-inline:6px}
  .meta:has(#generateCodes:not([hidden])) #goCoord{border:1px solid var(--line);background:white}
+ .meta:has(#logout:not([hidden])){margin-block:8px 12px}
+ #logout{padding-inline:10px;font-size:.875rem}
 }
 .code-new{border:1px solid #d4e7dc;background:#f1f8f4;padding:14px;border-radius:16px}
 .code-new .fieldlabel{margin:0 0 7px}
