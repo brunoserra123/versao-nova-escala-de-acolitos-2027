@@ -13,9 +13,10 @@ const A=window.agenda,db=shared?window.escalaRede:window.escalaLocal;
 if(online){
   document.title='Escala do Altar 2027';
   $('accessTitle').textContent='Escala 2027';
-  $('accessText').textContent='Entre com o código pessoal que você recebeu da coordenação. As marcações de 2027 ficam separadas da planilha da paróquia.';
+  $('accessText').textContent='Use o código pessoal que você recebeu da coordenação.';
   $('inviteLabel').textContent='Código pessoal';
   $('examplesLink').hidden=false;
+  $('mailSwitch').hidden=false;
 }
 if(!shared&&window.location?.origin==='https://brunoserra123.github.io'){
   $('onlineLink').hidden=false;
@@ -116,14 +117,45 @@ function updateShared(signedOut=false){
   $('appBody').hidden=$('tabs').hidden=$('endbar').hidden=!user;
   $('access').hidden=!!user;
   $('goCoord').hidden=$('openRoles').hidden=!db.coord;
+  if($('generateCodes'))$('generateCodes').hidden=!(online&&user&&db.coord);
   if(!user)return;
   if(month<startMonth())month=startMonth();
   render();
 }
+function metodoEmail(ativo,focar=true){
+  if(!online)return;
+  $('viaCode').hidden=ativo;$('viaEmail').hidden=!ativo;
+  $('mailSwitch').textContent=ativo?'Usar código pessoal':'Entrar com Gmail';
+  $('accessText').textContent=ativo?'Acesso da coordenação. Enviaremos um link para o Gmail cadastrado.':
+    'Use o código pessoal que você recebeu da coordenação.';
+  $('invite').value=$('coordEmail').value='';
+  $('loginStatus').textContent='';$('loginStatus').className='';
+  if(focar)$(ativo?'coordEmail':'invite').focus();
+}
+function travarEntrada(valor){
+  busy=valor;$('login').disabled=valor;
+  if(online)for(const id of ['mailSend','mailSwitch','coordEmail','invite'])$(id).disabled=valor;
+}
+async function pedirEmail(){
+  if(!online||busy||user)return;
+  const campo=$('coordEmail'),email=campo.value.trim().toLowerCase(),aviso=$('loginStatus');
+  aviso.className='';
+  if(!/^[a-z0-9][a-z0-9.]{0,62}@gmail\.com$/.test(email)){
+    aviso.textContent='Confira o endereço do Gmail.';campo.focus();return;
+  }
+  travarEntrada(true);aviso.className='is-info';aviso.textContent='Solicitando link…';
+  try{
+    await db.pedirLink(email);
+    aviso.textContent='Se este é o Gmail cadastrado, abra a mensagem do Supabase e toque no link para entrar. Confira também o spam.';
+    campo.value='';
+  }catch(err){aviso.className='';aviso.textContent=err.message;}
+  finally{travarEntrada(false);}
+}
 async function sync(acao,operacao,msg){
   if(busy)return notify('Aguarde a atualização da escala.');
-  busy=true;$('login').disabled=true;
+  travarEntrada(true);
   const before=user;
+  if(acao==='confirmar')$('loginStatus').textContent='Confirmando o acesso pelo Gmail…';
   if(acao==='entrar')$('loginStatus').textContent=online?'Validando seu código…':'Validando o convite…';
   if(acao==='marcar'||acao==='equipe')syncNote(online?'Salvando na Escala 2027…':'Salvando no servidor de teste…');
   if(acao==='marcar')close();
@@ -132,6 +164,7 @@ async function sync(acao,operacao,msg){
     offline=false;syncNote('');
     if(acao==='entrar'||acao==='sair'||before!==db.nome){
       $('invite').value='';$('loginStatus').textContent='';close();
+      if(online)metodoEmail(false,false);
     }
     updateShared(acao==='sair');
     if(online&&acao==='entrar'&&db.coord&&codigo)showPersonalCode(user,codigo,true);
@@ -148,7 +181,7 @@ async function sync(acao,operacao,msg){
     }
     if(acao==='equipe')throw err;
   }finally{
-    busy=false;$('login').disabled=false;
+    travarEntrada(false);
   }
 }
 function login(){
@@ -391,36 +424,61 @@ function coord(aba='painel',inicio=''){
     await sync('equipe',()=>db.salvar(rows,versao,nome));
     versao=db.versao;
   };
-  window.abrirCoordenacao({aba,inicio,mes:A.monthLabel(month),refMes:month,slots,nomes:people,rows:db.ler(),salvar:shared?gravar:save,avisar:notify,compartilhada:shared,online});
+  window.abrirCoordenacao({aba,inicio,mes:A.monthLabel(month),refMes:month,slots,nomes:people,rows:db.ler(),salvar:shared?gravar:save,avisar:notify,compartilhada:shared,online,
+    gerarCodigos:online&&user&&db.coord?convites:undefined});
 }
 function convites(){
-  if(!online||!db.coord)return;
+  if(!online||!user||!db.coord)return;
   if(busy)return notify('Aguarde a atualização da escala.');
-  if(offline)return invitationError('Atualize a escala antes de gerenciar os convites.');
-  dialog('Convites da equipe');
+  if(offline)return invitationError('Atualize a escala antes de gerenciar os códigos.');
+  dialog('Códigos da equipe');
+  const membros=db.membros(),novo=el('section','code-new');
   const label=el('label','fieldlabel','Nome do participante'),nome=el('input','field');
   label.htmlFor=nome.id='participantName';
-  nome.autocomplete='off';nome.maxLength=60;nome.placeholder='Nome e sobrenome';
-  const nota=el('p','muted','Use de 2 a 60 caracteres.');
+  nome.autocomplete='off';nome.autocapitalize='words';nome.maxLength=60;nome.placeholder='Nome e sobrenome';
+  const nota=el('p','muted');
   nota.id='nameNote';nota.setAttribute('role','status');nome.setAttribute('aria-describedby',nota.id);
+  nome.oninput=()=>{nota.textContent='';nome.removeAttribute('aria-invalid');};
   function criar(){
     const valor=nome.value.normalize('NFC').trim().replace(/ +/g,' ').replace(/’/g,"'");
-    if(!/^[\p{L} .'-]{2,60}$/u.test(valor)||!/[\p{L}]/u.test(valor)||/vaga aberta/i.test(valor)){
-      nota.textContent='Use um nome de 2 a 60 caracteres, com letras, espaços, ponto, hífen ou apóstrofo. “Vaga aberta” é reservado.';
-      nome.setAttribute('aria-invalid','true');nome.focus();return;
-    }
+    const mesmo=n=>n.toLocaleLowerCase('pt-BR')===valor.toLocaleLowerCase('pt-BR');
+    if(!/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .'-]{1,59}$/.test(valor)||/vaga aberta|^(constructor|prototype|tostring|hasownproperty)$/i.test(valor))
+      nota.textContent='Informe um nome de 2 a 60 caracteres, começando por uma letra. Não use números nem “vaga aberta”.';
+    else if(membros.some(m=>mesmo(m.nome)))
+      nota.textContent='Esse nome já está na equipe. Selecione a pessoa abaixo para renovar o código ou acrescente outro sobrenome.';
+    else if(people.some(mesmo))nota.textContent='Nome já cadastrado. Acrescente outro sobrenome para diferenciar.';
+    else nota.textContent='';
+    if(nota.textContent){nome.setAttribute('aria-invalid','true');nome.focus();return;}
     return manageInvitation('convidar',valor);
   }
   nome.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)criar();};
-  body.append(el('p','explain','Crie um código pessoal para cada participante da Escala 2027.'),
-    label,nome,nota,button('Criar convite',criar,'cta invite-action'));
-  const membros=db.membros();
-  body.append(el('h3','date-title','Participantes ('+membros.length+')'));
-  for(const membro of membros){
-    const item=button('',()=>editInvitation(membro),'menu-row participant');
-    item.append(el('span','',membro.nome),el('small',membro.ativo?'muted':'red',membro.ativo?'Ativo':'Bloqueado'),icon('right'));
-    body.append(item);
+  const gerar=button('',criar,'cta invite-action');
+  gerar.append(icon('plus'),el('span','','Gerar código'));
+  novo.append(label,nome,nota,gerar);
+  const titulo=el('h3','date-title team-count','Participantes');
+  titulo.append(el('span','',membros.length));
+  body.append(el('p','explain','Gere um código por pessoa e envie a cada participante apenas o seu.'),novo,titulo);
+  if(!membros.length){
+    body.append(el('p','muted team-empty','Quando você gerar o primeiro código, o nome aparecerá aqui.'));
+    return;
   }
+  const busca=el('input','field'),lupa=el('div','team-search'),lista=el('div','team-results');
+  busca.id='participantSearch';busca.type='search';busca.autocomplete='off';
+  busca.placeholder='Buscar participante';busca.setAttribute('aria-label','Buscar participante');
+  const clean=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  function filtrar(){
+    const termo=clean(busca.value);
+    lista.replaceChildren();
+    for(const membro of membros.filter(m=>clean(m.nome).includes(termo))){
+      const item=button('',()=>editInvitation(membro),'menu-row participant');
+      item.append(el('span','',membro.nome),el('small',membro.ativo?'access-active':'access-blocked',membro.ativo?'Ativo':'Bloqueado'),icon('right'));
+      lista.append(item);
+    }
+    if(!lista.childElementCount)lista.append(el('p','muted team-empty','Nenhum participante encontrado.'));
+  }
+  busca.oninput=filtrar;filtrar();
+  lupa.append(icon('search'),busca);
+  body.append(lupa,lista);
 }
 function editInvitation({nome,ativo}){
   dialog('Acesso à escala');
@@ -436,18 +494,18 @@ function editInvitation({nome,ativo}){
   if(ativo)body.append(button('Bloquear acesso',()=>confirmAction('Bloquear acesso?',
     nome+' perderá o acesso à escala. As inscrições anteriores ficarão preservadas.',
     'Bloquear',()=>manageInvitation('bloquear',nome)),'outline red'));
-  body.append(button('Voltar aos convites',convites,'quiet full'));
+  body.append(button('Voltar à equipe',convites,'quiet full'));
 }
 function invitationError(message){
-  dialog('Convites da equipe');
+  dialog('Códigos da equipe');
   body.append(el('p','explain',message),button('Atualizar escala',async()=>{
     close();await sync('estado');if(user&&db.coord&&!offline)convites();
   },'cta'));
 }
 async function manageInvitation(acao,nome){
-  if(!online||!db.coord||busy)return;
+  if(!online||!user||!db.coord||busy)return;
   busy=managing=true;
-  dialog('Convites da equipe');
+  dialog('Códigos da equipe');
   $('closeSheet').disabled=true;
   const status=el('p','explain','Atualizando o acesso…');status.setAttribute('role','status');body.append(status);
   let codigo;
@@ -472,7 +530,7 @@ async function manageInvitation(acao,nome){
   if(acao==='bloquear'){
     dialog('Acesso bloqueado');
     body.append(el('p','explain participant-name',nome+' não pode mais entrar. O histórico foi preservado.'),
-      button('Voltar aos convites',convites,'cta'));
+      button('Voltar à equipe',convites,'cta'));
     return;
   }
   showPersonalCode(nome,codigo);
@@ -482,7 +540,8 @@ function showPersonalCode(nome,codigo,primeiro=false){
   const campo=el('input','field');
   personalCode=campo;campo.value=codigo;campo.readOnly=true;campo.autocomplete='off';campo.spellcheck=false;
   campo.setAttribute('aria-label','Código pessoal de '+nome);
-  const status=el('p','muted','Guarde o código antes de fechar. Ele aparece apenas uma vez.');
+  const status=el('p','muted',primeiro?'Guarde o código antes de fechar. Ele aparece apenas uma vez.':
+    'Copie o código antes de fechar. Se o perder, você poderá gerar outro na lista da equipe.');
   status.setAttribute('role','status');
   const copiar=button('Copiar código',async()=>{
     if(personalCode!==campo)return;
@@ -497,7 +556,7 @@ function showPersonalCode(nome,codigo,primeiro=false){
   body.append(el('p','explain participant-name',primeiro?
     'A ativação foi concluída. Nas próximas vezes, entre com este novo código. Ele dá acesso à coordenação. Não o compartilhe.':
     'Este código é exclusivo de '+nome+'.'),
-    campo,status,copiar,primeiro?button('Já guardei o código',close,'outline'):button('Voltar aos convites',convites,'outline'));
+    campo,status,copiar,primeiro?button('Já guardei o código',close,'outline'):button('Voltar à equipe',convites,'outline'));
 }
 function about(){
   if(shared){
@@ -524,7 +583,7 @@ function more(){
   dialog('Mais opções');
   const actions=[['people',shared?'Minha conta':'Trocar de nome',chooseName],['repeat','Repetir horário',repeat]];
   if(!shared||db.coord)actions.push(['settings','Coordenação',()=>coord()],['calendar','Relatório do mês',()=>coord('relatorio')]);
-  if(online&&db.coord)actions.push(['people','Convites da equipe',()=>convites()]);
+  if(online&&user&&db.coord)actions.push(['people','Códigos da equipe',convites]);
   if(online)actions.push(['repeat','Atualizar escala',()=>{close();return sync('estado',null,'Escala atualizada.');}]);
   if(!shared)actions.push(['download','Usar no celular',install]);
   actions.push(['info',online?'Sobre a Escala 2027':'Sobre esta prévia',about]);
@@ -540,6 +599,7 @@ $('profile').onclick=chooseName;$('more').onclick=more;
 $('showCalendar').onclick=()=>$('calendario').scrollIntoView({block:'start'});
 $('openRoles').onclick=()=>coord('funcoes');
 $('goCoord').onclick=()=>coord();$('demo').onclick=about;
+if($('generateCodes'))$('generateCodes').onclick=convites;
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;render();};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;});
 function refresh(){
@@ -553,7 +613,16 @@ if(shared){
   updateShared();
   $('login').onclick=login;
   $('invite').onkeydown=e=>{if(e.key==='Enter'&&!busy)login();};
-  sync('estado');
+  if(online){
+    metodoEmail(false,false);
+    $('mailSwitch').onclick=()=>{if(!busy&&!user)metodoEmail($('viaEmail').hidden);};
+    $('mailSend').onclick=pedirEmail;
+    $('coordEmail').onkeydown=e=>{if(e.key==='Enter')return pedirEmail();};
+  }
+  if(online&&db.retornoEmail){
+    metodoEmail(true,false);
+    sync('confirmar',()=>db.confirmarEmail());
+  }else sync('estado');
 }else{
   $('appBody').hidden=$('tabs').hidden=$('endbar').hidden=false;
   window.addEventListener('storage',refresh);

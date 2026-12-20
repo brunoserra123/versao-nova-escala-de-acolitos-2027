@@ -186,6 +186,12 @@
     }
 
     function painel() {
+      if (online && typeof ctx.gerarCodigos === 'function') {
+        corpo.append(botao('Gerar códigos da equipe', () => {
+          dialog.close();
+          ctx.gerarCodigos();
+        }, 'principal'));
+      }
       const proximas = ctx.slots.slice(0, 4);
       corpo.append(elemento('h3', '', 'Próximas missas'));
       const porMissa = new Map(rows.map(r => [chave(r), equipe(r)]));
