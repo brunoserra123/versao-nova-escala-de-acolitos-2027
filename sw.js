@@ -1,13 +1,13 @@
 'use strict';
 
 // Apenas recursos públicos da prévia estática. Ao trocar os arquivos, altere a versão.
-const VERSAO = 'v202704';
+const VERSAO = 'v202705';
 const raiz = new URL('./', self.location.href);
 const cacheDaPrevia = 'escala-altar-previa:' + encodeURIComponent(raiz.pathname) + ':' + VERSAO;
 const arquivos = [
   'index.html', 'manifest.json', 'marca.svg', 'igreja.webp', 'icon-192.png', 'icon-512.png',
-  'escala.css', 'coordenacao.css', 'config-escala.js', 'dados.js', 'agenda.js',
-  'rede.js', 'coordenacao.js', 'escala-planilha.js'
+  'escala.css?v=202705', 'coordenacao.css', 'config-escala.js', 'dados.js', 'agenda.js',
+  'rede.js?v=202705', 'coordenacao.js', 'escala-planilha.js?v=202705'
 ].map(nome => new URL(nome, raiz).href);
 const config = new URL('config-escala.js', raiz).href;
 const inicio = new URL('index.html', raiz).href;
@@ -73,6 +73,6 @@ self.addEventListener('fetch', evento => {
   const pedido = evento.request;
   if (bloqueado || pedido.method !== 'GET' || pedido.headers.has('Range')) return;
   const url = pedido.url === raiz.href ? inicio : pedido.url;
-  // A lista usa URLs absolutas, sem parâmetros. APIs e outros sites passam direto.
+  // Só são elegíveis os endereços públicos exatos desta versão. APIs e outros sites passam direto.
   if (arquivos.includes(url)) evento.respondWith(consultar(pedido, url));
 });
