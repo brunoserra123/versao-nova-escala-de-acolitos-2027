@@ -1,0 +1,176 @@
+dialog.coord-dialog {
+  --coord-verde: #154d42;
+  --coord-borda: #dbe7e1;
+  --coord-recuo: clamp(16px, 4vw, 24px);
+  inset: 0;
+  box-sizing: border-box;
+  width: min(536px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100vh - 40px);
+  max-height: min(90dvh, 800px);
+  padding: 0;
+  margin: auto;
+  border: 0;
+  border-radius: 22px;
+  color: #1b352f;
+  background: white;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.4;
+  text-align: left;
+  box-shadow: 0 18px 60px #082a2240;
+  overflow: hidden;
+}
+dialog.coord-dialog[open] { display: flex; flex-direction: column; }
+dialog.coord-dialog::backdrop { background: #092b24a1; }
+dialog.coord-dialog * { box-sizing: border-box; min-width: 0; }
+.coord-dialog :is(h2,h3,p) { margin: 0; font-family: inherit; color: inherit; }
+.coord-dialog h2.coord-titulo { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+.coord-dialog h3 { font-size: 1rem; font-weight: 700; }
+.coord-dialog :is(button,select,textarea) {
+  border: 1px solid var(--coord-borda);
+  border-radius: 12px;
+  box-shadow: none;
+  min-height: 44px;
+  background: #fff;
+  color: var(--coord-verde);
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  margin: 0;
+}
+.coord-dialog button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  cursor: pointer;
+  padding: 10px 12px;
+  font-size: .91rem;
+  line-height: 1.24;
+  font-weight: 650;
+  white-space: normal;
+  touch-action: manipulation;
+}
+.coord-dialog :is(button,select,textarea,summary):focus-visible { outline: 3px solid #458e79; outline-offset: 1px; }
+.coord-dialog button:disabled { opacity: .54; cursor: default; }
+.coord-dialog button:not(:disabled):active { filter: brightness(.93); }
+.coord-dialog select.coord-campo {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  color: #1b352f;
+  padding: 10px 36px 10px 12px;
+  appearance: none;
+  text-overflow: ellipsis;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='16' height='16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23154d42' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") right 12px center no-repeat;
+}
+.coord-dialog .coord-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: static;
+  padding: 12px var(--coord-recuo) 0;
+  background: white;
+  color: #1b352f;
+  border: 0;
+  box-shadow: none;
+}
+.coord-dialog .coord-fechar { font-size: 1.55rem; font-weight: 400; padding: 0; width: 44px; border: 0; }
+.coord-dialog .coord-simulacao { font-size: .9rem; color: #51665f; padding: 0 var(--coord-recuo) 10px; }
+.coord-dialog .coord-abas { display: flex; padding: 0 var(--coord-recuo); border-bottom: 1px solid var(--coord-borda); }
+.coord-dialog .coord-aba {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  color: #536a62;
+  padding: 8px 2px;
+}
+.coord-dialog .coord-aba[aria-current] { color: var(--coord-verde); border-color: currentColor; }
+.coord-dialog .coord-corpo, .coord-dialog .coord-lista {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.coord-dialog .coord-corpo {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--coord-recuo);
+  scroll-padding: 12px;
+}
+.coord-dialog .coord-corpo > * { flex-shrink: 0; }
+.coord-dialog .coord-nota { color: #496359; font-size: .93rem; overflow-wrap: anywhere; }
+.coord-dialog .coord-status {
+  color: var(--coord-verde);
+  background: #e5f4ec;
+  font-size: .9rem;
+  padding: 12px var(--coord-recuo);
+  max-height: 30vh;
+  overflow: auto;
+}
+.coord-dialog .coord-status:empty { display: none; }
+.coord-dialog .coord-copia { display: block; width: 100%; min-height: 7rem; margin-top: 8px; padding: 8px; font-size: 1rem; }
+.coord-dialog .coord-principal { background: var(--coord-verde); border-color: var(--coord-verde); color: white; }
+.coord-dialog .coord-perigo { color: #9b342f; border-color: #f0d7d2; }
+.coord-dialog .coord-retirar { color: #983633; font-size: .875rem; border: 0; padding: 0 4px; }
+.coord-dialog .coord-missa, .coord-dialog .coord-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  text-align: left;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.coord-dialog .coord-missa { padding: 14px; }
+.coord-dialog .coord-missa span { font-size: .875rem; font-weight: 500; color: #51665f; }
+.coord-dialog .coord-item { min-height: 32px; padding-bottom: 8px; border-bottom: 1px solid var(--coord-borda); }
+.coord-dialog .coord-item strong { font-size: .88rem; color: var(--coord-verde); }
+.coord-dialog .coord-limpeza { padding-top: 8px; border-top: 1px solid var(--coord-borda); }
+.coord-dialog .coord-limpeza summary { padding: 10px 0; min-height: 44px; cursor: pointer; font-weight: 650; }
+.coord-dialog .coord-limpeza button { margin-top: 10px; width: 100%; }
+.coord-dialog .coord-pessoa, .coord-dialog .coord-incluir {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+}
+.coord-dialog .coord-pessoa strong { overflow-wrap: anywhere; font-weight: 600; }
+.coord-dialog .coord-pessoa select { grid-column: 1 / -1; }
+.coord-dialog .coord-lista { margin-top: 6px; }
+.coord-dialog .coord-incluir { padding: 12px 0; border-block: 1px solid var(--coord-borda); }
+.coord-dialog .coord-incluir button { color: var(--coord-verde); background: #e5f4ec; border-color: #e5f4ec; }
+.coord-dialog .coord-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.coord-dialog .coord-acoes button { flex: 1 1 124px; }
+.coord-dialog .coord-totais {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 16px 8px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: #e5f4ec;
+  color: var(--coord-verde);
+  gap: 6px;
+  text-align: center;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.coord-dialog .coord-totais strong { display: block; font-size: 1.5rem; }
+dialog.coord-confirmacao {
+  width: min(400px, calc(100vw - 48px));
+  padding: var(--coord-recuo);
+  overflow: auto;
+  gap: 18px;
+}
+@media (max-width: 360px) {
+  .coord-dialog .coord-incluir { grid-template-columns: 1fr; gap: 8px; }
+}
+@media (max-height: 480px) {
+  dialog.coord-dialog { max-height: 96dvh; overflow: auto; }
+  .coord-dialog .coord-corpo { overflow: visible; }
+  .coord-dialog .coord-status { max-height: none; }
+}

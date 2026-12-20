@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#154d42">
+  <meta name="description" content="Prévia da escala 2027 para acólitos e coroinhas da Paróquia Nossa Senhora do Perpétuo Socorro.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; connect-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Escala do Altar 2027 · Prévia</title>
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="marca.svg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="escala.css">
+  <link rel="stylesheet" href="coordenacao.css">
+</head>
+<body>
+  <a href="#calendario" class="skip">Ir para os horários</a>
+  <header class="appbar"><div class="wrap topline">
+    <div class="logo"><img width="40" height="44" alt="" src="marca.svg"><div>Escala do Altar<small>Acólitos e coroinhas</small></div></div>
+    <nav aria-label="Navegação principal" id="tabs">
+      <button id="showCalendar" aria-current="page"><i data-icon="calendar"></i>Escala</button>
+      <button id="showMine"><i data-icon="bookmark"></i>Minhas missas<span id="countPill" hidden>0</span></button>
+      <button id="openRoles"><i data-icon="people"></i>Funções</button>
+    </nav>
+    <div class="endbar" id="endbar">
+      <button id="profile" aria-haspopup="dialog"><span id="avatar"></span><span id="username">Nome</span><i data-icon="down"></i></button>
+      <button id="more" class="iconbutton" aria-label="Mais opções" aria-haspopup="dialog"><i data-icon="menu"></i></button>
+    </div>
+  </div></header>
+
+  <main class="wrap">
+    <section id="access" class="panel" hidden>
+      <img src="marca.svg" width="46" height="50" alt="">
+      <h2>Entre na escala de teste</h2>
+      <p class="explain">Use o convite individual que aparece na janela do servidor no Dell. São dados de demonstração.</p>
+      <label for="invite" class="fieldlabel">Código do convite</label>
+      <input type="password" class="field" id="invite" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128">
+      <button class="cta" id="login">Entrar</button>
+      <p id="loginStatus" role="status"></p>
+    </section>
+    <div id="appBody">
+    <section class="hero">
+      <div class="scene"></div>
+      <div class="hero-copy">
+        <p class="parish">Paróquia N. Sra. do Perpétuo Socorro</p>
+        <h1>Quando você pode servir?</h1>
+        <p id="hint">Toque nos horários para marcar suas missas.</p>
+      </div>
+    </section>
+    <div class="meta">
+      <button id="demo"><i data-icon="info"></i><span id="demoText">Prévia 2027 · Dados de exemplo</span></button>
+      <button id="goCoord"><i data-icon="settings"></i>Coordenação</button>
+    </div>
+    <div id="syncStatus" class="sync" role="status" hidden></div>
+    <section class="next" id="nextService" aria-label="Minha próxima missa" hidden></section>
+    <div class="columns">
+      <section id="calendario" aria-label="Horários das missas">
+        <div class="toolbar">
+          <h2 id="monthLabel" aria-live="polite"></h2>
+          <div class="arrows">
+            <button id="today" hidden>Hoje</button>
+            <button id="prevMonth" aria-label="Mês anterior" class="iconbutton"><i data-icon="left"></i></button>
+            <button id="nextMonth" aria-label="Próximo mês" class="iconbutton"><i data-icon="right"></i></button>
+          </div>
+        </div>
+        <div id="filters" role="group" aria-label="Filtrar missas">
+          <button data-filter="weekend" aria-pressed="true">Fim de semana</button>
+          <button data-filter="sunday" aria-pressed="false">Domingos</button>
+          <button data-filter="all" aria-pressed="false">Todos os dias</button>
+          <button id="quickRepeat" aria-label="Repetir horário" title="Repetir horário"><i data-icon="repeat"></i></button>
+        </div>
+        <div id="days"></div>
+      </section>
+      <aside id="rail">
+        <section id="mySchedule" class="panel">
+          <div class="rail-heading"><i data-icon="bookmark"></i><h2>Minhas missas</h2><span id="sideCount"></span></div>
+          <div id="myList"></div>
+          <button class="text-action" id="manageMine" hidden>Gerenciar minhas missas</button>
+        </section>
+        <section class="panel" id="repeatBox">
+          <div class="rail-heading"><i data-icon="repeat"></i><h2>Repetir horário</h2></div>
+          <p>Marque o mesmo horário em várias datas deste mês.</p>
+          <button class="cta" id="repeat">Escolher datas</button>
+        </section>
+      </aside>
+    </div>
+    </div>
+    <footer>Paróquia Nossa Senhora do Perpétuo Socorro</footer>
+  </main>
+  <dialog id="sheet" aria-labelledby="dialogTitle">
+    <div class="sheet-head"><h2 id="dialogTitle"></h2><button id="closeSheet" class="iconbutton" aria-label="Fechar"><i data-icon="close"></i></button></div>
+    <div id="sheetBody"></div>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript>Ative o JavaScript no navegador para usar a escala.</noscript>
+  <script src="config-escala.js"></script>
+  <script src="dados.js"></script>
+  <script src="rede.js"></script>
+  <script src="agenda.js"></script>
+  <script src="coordenacao.js"></script>
+  <script src="escala-planilha.js"></script>
+</body>
+</html>
