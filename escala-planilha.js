@@ -11,8 +11,10 @@ if(typeof window.ESCALA_SERVIDOR!=='boolean'){
 const shared=window.ESCALA_SERVIDOR,online=shared&&window.ESCALA_ONLINE===true;
 const acessoEquipe=online&&new URLSearchParams(window.location.search).get('acesso')==='equipe';
 const enderecoEquipe='https://brunoserra123.github.io/versao-nova-escala-de-acolitos-2027/?modo=online&acesso=equipe';
-const orientacao=acessoEquipe?'Acólitos e coroinhas entram com o código pessoal recebido da coordenação.':
+const orientacao=acessoEquipe?'Digite o código pessoal que recebeu da coordenação. Seu nome aparecerá na escala assim que você entrar.':
   'Use o código pessoal que você recebeu da coordenação.';
+const saudacao=nome=>'Olá, '+nome+'!';
+const tituloGerador='Gerador de códigos';
 const A=window.agenda,db=shared?window.escalaRede:window.escalaLocal;
 if(online){
   document.title='Escala do Altar 2027';
@@ -108,6 +110,7 @@ function clearSessionView(){
   clearTimeout(timer);
   for(const id of ['days','myList','nextService','sheetBody','toast','dialogTitle','username','avatar','countPill','sideCount','demoText'])$(id).replaceChildren();
   $('profile').removeAttribute('aria-label');
+  if(online)$('welcomeTitle').textContent='';
   $('toast').hidden=$('nextService').hidden=$('manageMine').hidden=$('countPill').hidden=true;
   $('manageMine').textContent='Gerenciar minhas missas';
   syncNote('');
@@ -118,6 +121,10 @@ function updateShared(signedOut=false){
   if(!next||next!==user)clearSessionView();
   user=next;people=user?db.nomes():[];grade=user?db.grade():{};
   $('appBody').hidden=$('tabs').hidden=$('endbar').hidden=!user;
+  if(online&&user&&$('welcomeTitle').textContent!==saudacao(user)){
+    $('welcomeTitle').textContent=saudacao(user);
+    $('welcomeTitle').className='welcome-name';
+  }
   $('access').hidden=!!user;
   $('goCoord').hidden=$('openRoles').hidden=!db.coord;
   if($('generateCodes'))$('generateCodes').hidden=!(online&&user&&db.coord);
@@ -421,11 +428,11 @@ function convites(){
   if(!online||!user||!db.coord)return;
   if(busy)return notify('Aguarde a atualização da escala.');
   if(offline)return invitationError('Atualize a escala antes de gerenciar os códigos.');
-  dialog('Códigos da equipe');
+  dialog(tituloGerador);
   const membros=db.membros(),novo=el('section','code-new');
   const label=el('label','fieldlabel','Nome do participante'),nome=el('input','field');
   label.htmlFor=nome.id='participantName';
-  nome.autocomplete='off';nome.autocapitalize='words';nome.maxLength=60;nome.placeholder='Nome ou apelido';
+  nome.autocomplete='off';nome.autocapitalize='words';nome.maxLength=60;nome.placeholder='Ex. Maria Clara';
   const tipos=el('div','type-picker');
   tipos.setAttribute('role','group');tipos.setAttribute('aria-label','Tipo de participante');
   let tipo='acolito';
@@ -438,27 +445,40 @@ function convites(){
   });
   tipos.append(...opcoes);
   const nota=el('p','muted');
-  nota.id='nameNote';nota.setAttribute('role','status');nome.setAttribute('aria-describedby',nota.id);
-  nome.oninput=()=>{nota.textContent='';nome.removeAttribute('aria-invalid');};
-  function criar(){
-    const valor=nome.value.normalize('NFC').trim().replace(/ +/g,' ').replace(/’/g,"'");
+  const previa=el('div','name-preview'),exemplo=el('strong');
+  exemplo.id='namePreview';
+  previa.append(el('span','','Ao entrar, a pessoa verá'),exemplo);
+  previa.hidden=true;
+  nota.id='nameNote';nota.setAttribute('role','status');nome.setAttribute('aria-describedby','nameNote namePreview');
+  const lerNome=()=>nome.value.normalize('NFC').trim().replace(/ +/g,' ').replace(/’/g,"'");
+  function erroNome(valor){
     const mesmo=n=>n.toLocaleLowerCase('pt-BR')===valor.toLocaleLowerCase('pt-BR');
     if(!/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .'-]{1,59}$/.test(valor)||/vaga aberta|^(constructor|prototype|tostring|hasownproperty)$/i.test(valor))
-      nota.textContent='Informe um nome de 2 a 60 caracteres, começando por uma letra. Não use números nem “vaga aberta”.';
-    else if(membros.some(m=>mesmo(m.nome)))
-      nota.textContent='Esse nome já está na equipe. Selecione a pessoa abaixo para renovar o código ou acrescente outro sobrenome.';
-    else if(people.some(mesmo))nota.textContent='Nome já cadastrado. Acrescente outro sobrenome para diferenciar.';
-    else nota.textContent='';
+      return 'Informe um nome de 2 a 60 caracteres, começando por uma letra. Não use números nem “vaga aberta”.';
+    if(membros.some(m=>mesmo(m.nome)))
+      return 'Esse nome já está na equipe. Selecione a pessoa abaixo para renovar o código ou acrescente outro sobrenome.';
+    if(people.some(mesmo))return 'Nome já cadastrado. Acrescente outro sobrenome para diferenciar.';
+    return '';
+  }
+  nome.oninput=()=>{
+    nota.textContent='';nome.removeAttribute('aria-invalid');
+    const valor=lerNome();
+    previa.hidden=!!erroNome(valor);
+    exemplo.textContent=previa.hidden?'':saudacao(valor);
+  };
+  function criar(){
+    const valor=lerNome();
+    nota.textContent=erroNome(valor);
     if(nota.textContent){nome.setAttribute('aria-invalid','true');nome.focus();return;}
     return manageInvitation('convidar',valor,tipo);
   }
   nome.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)criar();};
   const gerar=button('',criar,'cta invite-action');
   gerar.append(icon('plus'),el('span','','Gerar código'));
-  novo.append(tipos,label,nome,nota,gerar);
+  novo.append(label,nome,nota,tipos,previa,gerar);
   const titulo=el('h3','date-title team-count','Participantes');
   titulo.append(el('span','',membros.length));
-  body.append(el('p','explain','Escolha a função e informe como a pessoa será chamada na escala. Não é preciso cadastrar e-mail.'),novo,titulo);
+  body.append(el('p','explain','Cadastre o nome como deve aparecer na escala. A pessoa entra só com o código, sem precisar de e-mail.'),novo,titulo);
   if(!membros.length){
     body.append(el('p','muted team-empty','Quando você gerar o primeiro código, o nome aparecerá aqui.'));
     return;
@@ -500,7 +520,7 @@ function editInvitation({nome,ativo,tipo}){
   body.append(button('Voltar à equipe',convites,'quiet full'));
 }
 function invitationError(message){
-  dialog('Códigos da equipe');
+  dialog(tituloGerador);
   body.append(el('p','explain',message),button('Atualizar escala',async()=>{
     close();await sync('estado');if(user&&db.coord&&!offline)convites();
   },'cta'));
@@ -508,7 +528,7 @@ function invitationError(message){
 async function manageInvitation(acao,nome,tipo){
   if(!online||!user||!db.coord||busy)return;
   busy=managing=true;
-  dialog('Códigos da equipe');
+  dialog(tituloGerador);
   $('closeSheet').disabled=true;
   const status=el('p','explain','Atualizando o acesso…');status.setAttribute('role','status');body.append(status);
   let codigo;
@@ -592,7 +612,7 @@ function more(){
   dialog('Mais opções');
   const actions=[['people',shared?'Minha conta':'Trocar de nome',chooseName],['repeat','Repetir horário',repeat]];
   if(!shared||db.coord)actions.push(['settings','Coordenação',()=>coord()],['calendar','Relatório do mês',()=>coord('relatorio')]);
-  if(online&&user&&db.coord)actions.push(['people','Códigos da equipe',convites]);
+  if(online&&user&&db.coord)actions.push(['people',tituloGerador,convites]);
   if(online)actions.push(['repeat','Atualizar escala',()=>{close();return sync('estado',null,'Escala atualizada.');}]);
   if(!shared)actions.push(['download','Usar no celular',install]);
   actions.push(['info',online?'Sobre a Escala 2027':'Sobre esta prévia',about]);

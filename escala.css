@@ -268,6 +268,12 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 }
 
 /* Acesso individual à escala compartilhada */
+.welcome-name{width:57%;overflow-wrap:anywhere;line-height:1.12;text-wrap:balance;text-shadow:0 1px 4px #103f3666}
+@media(max-width:780px){.welcome-name{width:72%;font-size:clamp(1.7rem,5.2vw,2.05rem)}}
+@media(max-width:535px){
+ .welcome-name{width:84%;font-size:clamp(1.55rem,7.5vw,1.96rem)}
+ .hero:has(.welcome-name):after{background:linear-gradient(95deg,#103e35 0%,#154d42ed 38%,#0e3f37b3 72%,#0c342d50)}
+}
 .meta{flex-wrap:wrap}
 .meta:has(#generateCodes:not([hidden])){gap:4px 14px;margin-block:10px 16px}
 .meta:has(#generateCodes:not([hidden])) #demo{margin-right:auto}
@@ -281,13 +287,16 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 }
 .code-new{border:1px solid #d4e7dc;background:#f1f8f4;padding:14px;border-radius:16px}
 .code-new .fieldlabel{margin:0 0 7px}
-.type-picker{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:white;border:1px solid #cadfd5;padding:4px;border-radius:14px;margin-bottom:14px}
+.type-picker{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:white;border:1px solid #cadfd5;padding:4px;border-radius:14px;margin-top:14px}
 .type-picker button{color:var(--green);border-radius:10px;min-height:44px}
 .type-picker button[aria-pressed=true]{background:var(--green);color:white}
 .type-picker button[aria-pressed=true]::before{content:"";display:inline-block;width:9px;height:5px;border-left:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(-45deg);margin-right:8px}
 .participant-summary{display:grid;gap:3px}
 .participant-type{color:var(--muted);font-size:.84rem;font-weight:500}
 .code-new .invite-action{display:flex;gap:8px;justify-content:center;align-items:center}
+.name-preview{margin-top:14px;padding:12px 15px;background:var(--green);color:#fff;border-radius:12px}
+.name-preview span{display:block;color:#f3d997;font-size:.82rem;font-weight:600}
+#namePreview{display:block;margin-top:3px;font:500 1.55rem/1.18 Georgia,"Times New Roman",serif;overflow-wrap:anywhere}
 #nameNote{font-size:.875rem;color:#963328}
 #nameNote:empty{display:none}
 #participantName[aria-invalid=true]{border-color:#aa4337}

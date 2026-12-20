@@ -187,7 +187,7 @@
 
     function painel() {
       if (online && typeof ctx.gerarCodigos === 'function') {
-        corpo.append(botao('Gerar códigos da equipe', () => {
+        corpo.append(botao('Gerador de códigos', () => {
           dialog.close();
           ctx.gerarCodigos();
         }, 'principal'));
