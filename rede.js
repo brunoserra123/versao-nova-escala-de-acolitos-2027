@@ -3,12 +3,16 @@
   'use strict';
   const site='https://brunoserra123.github.io';
   const caminho='/versao-nova-escala-de-acolitos-2027/';
-  const retorno=window.location?.origin===site && window.location.pathname===caminho+'index.html'
-    && /(?:^#|&)(?:access_token|error|error_code)=/.test(window.location.hash||'');
-  const online=retorno||window.location?.origin===site && new URLSearchParams(window.location.search).get('modo')==='online';
-  let tokenEmail='';
+  const origemValida=window.location?.origin===site;
+  const params=origemValida?new URLSearchParams(window.location.search):null;
+  const retorno=origemValida&&window.location.pathname===caminho+'index.html'&&
+    (params.has('code')||params.has('error')||/(?:^#|&)(?:access_token|error|error_code)=/.test(window.location.hash||''));
+  const online=retorno||origemValida&&params.get('modo')==='online';
+  const paginaEquipe=params?.get('acesso')==='equipe';
+  const chavePKCE='escala2027:google:pkce';
+  let codigoGoogle='';
   if(retorno){
-    tokenEmail=new URLSearchParams(window.location.hash.slice(1)).get('access_token')||'';
+    if(!params.has('error')&&!window.location.hash)codigoGoogle=params.get('code')||'';
     window.history.replaceState(null,'',caminho+'?modo=online');
   }
   if(online)window.ESCALA_SERVIDOR=true;
@@ -18,8 +22,8 @@
   let estado=null,sessao='';
   function limpar(){estado=null;sessao='';}
   async function solicitar(acao,body){
-    const porEmail=acao==='solicitar'||acao==='confirmar';
-    if(porEmail&&!online)throw Error('Acesse a Escala 2027 online.');
+    const porGoogle=acao==='google'||acao==='disponivel';
+    if(porGoogle&&(!online||paginaEquipe))throw Error('Use o código da equipe.');
     if(online&&!sessao&&acao==='estado')return;
     const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000);
     try{
@@ -28,10 +32,10 @@
         cache:'no-store',redirect:'error',signal:ctrl.signal,headers:{'X-Escala':'1'}};
       if(online){
         if(document.querySelector('meta[name="escala-api"]')?.content!==base)throw Error('Servidor inválido.');
-        url=base+'/functions/v1/'+(porEmail?'escala-acesso':'escala-2027');
+        url=base+'/functions/v1/'+(porGoogle?'escala-acesso':'escala-2027');
         Object.assign(op,{method:'POST',credentials:'omit',mode:'cors',referrerPolicy:'no-referrer',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({acao,...body,...(porEmail||acao==='entrar'?{}:{sessao})})});
+          body:JSON.stringify({acao,...body,...(porGoogle||acao==='entrar'?{}:{sessao})})});
       }else if(body){
         op.headers['Content-Type']='application/json';
         op.body=JSON.stringify(body);
@@ -46,16 +50,13 @@
         erro.status=response.status;
         throw erro;
       }
-      if(acao==='solicitar'){
-        if(result.ok!==true)throw Error('Resposta inválida.');
-        return;
-      }
+      if(acao==='disponivel')return result.google===true;
       if(acao==='sair'){limpar();return;}
       if(!Array.isArray(result.rows)||!Array.isArray(result.nomes)||!result.nomes.includes(result.nome)||
         !result.grade||result.versao==null)throw Error('Resposta inválida.');
       const {sessao:nova,codigo,...dados}=result;
-      if(online&&(acao==='entrar'||acao==='confirmar')){
-        if(acao==='confirmar'&&result.coord!==true)throw Error('Acesso restrito.');
+      if(online&&(acao==='entrar'||acao==='google')){
+        if(acao==='google'&&result.coord!==true)throw Error('Acesso restrito.');
         if(!/^[a-f0-9]{64}$/.test(nova))throw Error('Sessão inválida.');
         sessao=nova;
       }
@@ -65,6 +66,34 @@
       if(err.status)throw err;
       throw Error('Sem confirmação do servidor. Confira a conexão e atualize a escala.');
     }finally{clearTimeout(timeout);if(online&&acao==='sair')limpar();}
+  }
+  async function entrarGoogle(){
+    if(!online||paginaEquipe||estado)throw Error('Acesso exclusivo da coordenação.');
+    if(!await solicitar('disponivel',{}))
+      throw Error('O acesso pelo Google ainda aguarda ativação. Use seu código pessoal.');
+    try{
+      const verificador=Array.from(window.crypto.getRandomValues(new Uint8Array(32)),
+        n=>n.toString(16).padStart(2,'0')).join('');
+      const hash=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(verificador));
+      const desafio=btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      const consulta=new URLSearchParams({provider:'google',scopes:'openid',prompt:'select_account',redirect_to:site+caminho+'index.html',
+        code_challenge:desafio,code_challenge_method:'s256'});
+      window.sessionStorage.setItem(chavePKCE,JSON.stringify({verificador,criado:Date.now()}));
+      window.location.assign(base+'/auth/v1/authorize?'+consulta.toString());
+    }catch{throw Error('Abra a escala no navegador do seu celular ou computador e permita o armazenamento da sessão.');}
+  }
+  async function concluirGoogle(){
+    const codigo=codigoGoogle;codigoGoogle='';
+    let pedido;
+    try{
+      const gravado=window.sessionStorage.getItem(chavePKCE);
+      window.sessionStorage.removeItem(chavePKCE);
+      pedido=JSON.parse(gravado||'null');
+    }catch{}
+    const tempo=Date.now()-pedido?.criado;
+    if(!codigo||!/^[a-f0-9]{64}$/.test(pedido?.verificador)||!Number.isFinite(tempo)||tempo<0||tempo>600000)
+      throw Error('O login foi cancelado ou expirou. Toque em Entrar com Google para tentar de novo.');
+    return solicitar('google',{codigo,verificador:pedido.verificador});
   }
   function equipe(rows,versao,nomeEsperado){
     if(!online)return solicitar('equipe',{rows,versao,nomeEsperado});
@@ -81,13 +110,7 @@
     get versao(){return estado?.versao;},
     ler:()=>estado?.rows||[],grade:()=>estado?.grade||{},nomes:()=>estado?.nomes||[],
     entrar:convite=>solicitar('entrar',{convite}),sair:()=>solicitar('sair',{}),
-    retornoEmail:retorno,
-    pedirLink:email=>solicitar('solicitar',{email}),
-    confirmarEmail:async()=>{
-      const token=tokenEmail;tokenEmail='';
-      if(!token)throw Error('O link expirou ou já foi usado. Solicite outro link.');
-      return solicitar('confirmar',{token});
-    },
+    retornoGoogle:retorno,entrarGoogle,concluirGoogle,
     atualizar:()=>solicitar('estado'),
     marcar:(remove,add)=>solicitar('marcar',{tirar:remove.map(s=>s.key),incluir:add.map(s=>s.key),
       versao:estado.versao,nomeEsperado:estado.nome}),

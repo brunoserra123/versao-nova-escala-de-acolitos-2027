@@ -1,13 +1,13 @@
 'use strict';
 
 // Apenas recursos públicos da prévia estática. Ao trocar os arquivos, altere a versão.
-const VERSAO = 'v202705';
+const VERSAO = 'v202706';
 const raiz = new URL('./', self.location.href);
 const cacheDaPrevia = 'escala-altar-previa:' + encodeURIComponent(raiz.pathname) + ':' + VERSAO;
 const arquivos = [
   'index.html', 'manifest.json', 'marca.svg', 'igreja.webp', 'icon-192.png', 'icon-512.png',
-  'escala.css?v=202705', 'coordenacao.css', 'config-escala.js', 'dados.js', 'agenda.js',
-  'rede.js?v=202705', 'coordenacao.js', 'escala-planilha.js?v=202705'
+  'escala.css?v=202706', 'coordenacao.css', 'config-escala.js', 'dados.js', 'agenda.js',
+  'rede.js?v=202706', 'coordenacao.js', 'escala-planilha.js?v=202706'
 ].map(nome => new URL(nome, raiz).href);
 const config = new URL('config-escala.js', raiz).href;
 const inicio = new URL('index.html', raiz).href;

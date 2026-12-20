@@ -19,7 +19,7 @@ if(online){
   $('accessTitle').textContent='Escala 2027';
   $('accessText').textContent=orientacao;
   $('inviteLabel').textContent='Código pessoal';
-  $('examplesLink').hidden=$('mailSwitch').hidden=acessoEquipe;
+  $('examplesLink').hidden=$('accessGoogle').hidden=$('googleLogin').hidden=acessoEquipe;
 }
 if(!shared&&window.location?.origin==='https://brunoserra123.github.io'){
   $('onlineLink').hidden=false;
@@ -125,31 +125,18 @@ function updateShared(signedOut=false){
   if(month<startMonth())month=startMonth();
   render();
 }
-function metodoEmail(ativo,focar=true){
-  if(!online)return;
-  $('viaCode').hidden=ativo;$('viaEmail').hidden=!ativo;
-  $('mailSwitch').textContent=ativo?'Usar código pessoal':'Coordenação · Entrar com Gmail';
-  $('accessText').textContent=ativo?'Acesso da coordenação. Enviaremos um link para o Gmail cadastrado.':orientacao;
-  $('invite').value=$('coordEmail').value='';
-  $('loginStatus').textContent='';$('loginStatus').className='';
-  if(focar)$(ativo?'coordEmail':'invite').focus();
-}
 function travarEntrada(valor){
   busy=valor;$('login').disabled=valor;
-  if(online)for(const id of ['mailSend','mailSwitch','coordEmail','invite'])$(id).disabled=valor;
+  if(online)$('googleLogin').disabled=$('invite').disabled=valor;
 }
-async function pedirEmail(){
+async function entrarGoogle(){
   if(!online||acessoEquipe||busy||user)return;
-  const campo=$('coordEmail'),email=campo.value.trim().toLowerCase(),aviso=$('loginStatus');
-  aviso.className='';
-  if(!/^[a-z0-9][a-z0-9.]{0,62}@gmail\.com$/.test(email)){
-    aviso.textContent='Confira o endereço do Gmail.';campo.focus();return;
-  }
-  travarEntrada(true);aviso.className='is-info';aviso.textContent='Solicitando link…';
+  travarEntrada(true);
+  const aviso=$('loginStatus');
+  $('invite').value='';
+  aviso.className='is-info';aviso.textContent='Conectando ao Google…';
   try{
-    await db.pedirLink(email);
-    aviso.textContent='Se este é o Gmail cadastrado, abra a mensagem do Supabase e toque no link para entrar. Confira também o spam.';
-    campo.value='';
+    await db.entrarGoogle();
   }catch(err){aviso.className='';aviso.textContent=err.message;}
   finally{travarEntrada(false);}
 }
@@ -157,7 +144,7 @@ async function sync(acao,operacao,msg){
   if(busy)return notify('Aguarde a atualização da escala.');
   travarEntrada(true);
   const before=user;
-  if(acao==='confirmar')$('loginStatus').textContent='Confirmando o acesso pelo Gmail…';
+  if(acao==='google')$('loginStatus').textContent='Verificando a conta Google…';
   if(acao==='entrar')$('loginStatus').textContent=online?'Validando seu código…':'Validando o convite…';
   if(acao==='marcar'||acao==='equipe')syncNote(online?'Salvando na Escala 2027…':'Salvando no servidor de teste…');
   if(acao==='marcar')close();
@@ -166,7 +153,7 @@ async function sync(acao,operacao,msg){
     offline=false;syncNote('');
     if(acao==='entrar'||acao==='sair'||before!==db.nome){
       $('invite').value='';$('loginStatus').textContent='';close();
-      if(online)metodoEmail(false,false);
+      if(online)$('loginStatus').className='';
     }
     updateShared(acao==='sair');
     if(online&&acao==='entrar'&&db.coord&&codigo)showPersonalCode(user,codigo,true);
@@ -635,16 +622,9 @@ if(shared){
   updateShared();
   $('login').onclick=login;
   $('invite').onkeydown=e=>{if(e.key==='Enter'&&!busy)login();};
-  if(online){
-    metodoEmail(false,false);
-    $('mailSwitch').onclick=()=>{if(!acessoEquipe&&!busy&&!user)metodoEmail($('viaEmail').hidden);};
-    $('mailSend').onclick=pedirEmail;
-    $('coordEmail').onkeydown=e=>{if(e.key==='Enter')return pedirEmail();};
-  }
-  if(online&&db.retornoEmail){
-    metodoEmail(true,false);
-    sync('confirmar',()=>db.confirmarEmail());
-  }else sync('estado');
+  if(online&&!acessoEquipe)$('googleLogin').onclick=entrarGoogle;
+  if(online&&db.retornoGoogle)sync('google',()=>db.concluirGoogle());
+  else sync('estado');
 }else{
   $('appBody').hidden=$('tabs').hidden=$('endbar').hidden=false;
   window.addEventListener('storage',refresh);

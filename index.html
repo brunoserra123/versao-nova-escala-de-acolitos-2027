@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="marca.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="escala.css?v=202705">
+  <link rel="stylesheet" href="escala.css?v=202706">
   <link rel="stylesheet" href="coordenacao.css">
 </head>
 <body>
@@ -40,13 +40,11 @@
       <input type="password" class="field" id="invite" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128">
       <button class="cta" id="login">Entrar</button>
       </div>
-      <div id="viaEmail" hidden>
-        <label for="coordEmail" class="fieldlabel">Gmail da coordenação</label>
-        <input type="email" class="field" id="coordEmail" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="seunome@gmail.com" maxlength="254">
-        <button class="cta" id="mailSend">Receber link de acesso</button>
-      </div>
       <p id="loginStatus" role="status"></p>
-      <button class="outline" id="mailSwitch" hidden>Entrar com Gmail</button>
+      <div id="accessGoogle" hidden>
+        <span>Coordenação</span>
+        <button class="outline" type="button" id="googleLogin" hidden>Entrar com Google</button>
+      </div>
       <a id="examplesLink" href="./" hidden>Voltar aos exemplos</a>
     </section>
     <div id="appBody" hidden>
@@ -107,10 +105,10 @@
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript>Ative o JavaScript no navegador para usar a escala.</noscript>
   <script src="config-escala.js"></script>
-  <script src="rede.js?v=202705"></script>
+  <script src="rede.js?v=202706"></script>
   <script src="dados.js"></script>
   <script src="agenda.js"></script>
   <script src="coordenacao.js"></script>
-  <script src="escala-planilha.js?v=202705"></script>
+  <script src="escala-planilha.js?v=202706"></script>
 </body>
 </html>
