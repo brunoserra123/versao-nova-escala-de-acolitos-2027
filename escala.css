@@ -237,6 +237,16 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 #access{max-width:430px;text-align:left;margin:48px auto;padding:30px}
 #access h2{margin:14px 0;font-size:1.48rem}
 #access .cta{margin-top:16px}
+#onlineLink,#examplesLink{display:flex;align-items:center;justify-content:center;min-height:46px;color:var(--green);font-size:.95rem;font-weight:650;text-underline-offset:3px}
+#onlineLink{gap:9px;padding:10px 16px;background:var(--mint);border:1px solid #b8d9cc;border-radius:13px;text-decoration:none;margin-top:16px}
+#onlineLink:not([hidden])+.hero{margin-top:12px}
+#onlineLink .ico{width:20px;height:20px}
+#examplesLink{margin-top:6px}
+#loginStatus:empty{margin:0}
+#sheetBody .invite-action{margin-top:14px}
+#sheetBody .participant span,#sheetBody .participant-name,#sheetBody .explain{overflow-wrap:anywhere}
+#sheetBody .participant small{margin:0 0 0 auto;flex:none;font-size:.875rem}
+#sheetBody .participant .ico:last-child{margin-left:0;flex:none}
 #loginStatus{color:#913127;margin-top:12px}
 #sheetBody .choice-actions{flex-wrap:wrap;width:100%;margin-left:0;gap:6px}
 #sheetBody .choice-actions button{flex:1 0 auto;padding-inline:9px}

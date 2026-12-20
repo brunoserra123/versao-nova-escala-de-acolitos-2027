@@ -64,7 +64,8 @@
     let rows = ctx.rows.slice(), slot = ctx.slots.find(s => s.key === ctx.inicio) || ctx.slots[0];
     let alterado = false, salvando = false, conflito = false, versaoAviso = 0;
     const compartilhada = !!ctx.compartilhada;
-    const ambiente = compartilhada ? 'Teste compartilhado' : 'Simulação local';
+    const online = ctx.online === true;
+    const ambiente = online ? 'Escala 2027' : compartilhada ? 'Teste compartilhado' : 'Simulação local';
     const noMes = row => chave(row).slice(0, 7) === ctx.refMes;
     const dialog = elemento('dialog', 'dialog');
     dialog.setAttribute('aria-labelledby', 'coord-titulo');
@@ -100,7 +101,7 @@
     function confirmar(pergunta, acao, prosseguir) {
       const caixa = elemento('dialog', 'dialog');
       caixa.classList.add('coord-confirmacao');
-      caixa.setAttribute('aria-label', compartilhada ? 'Confirmar alteração no teste compartilhado' : 'Confirmar alteração local');
+      caixa.setAttribute('aria-label', online ? 'Confirmar alteração na Escala 2027' : compartilhada ? 'Confirmar alteração no teste compartilhado' : 'Confirmar alteração local');
       const botoes = elemento('div', 'acoes');
       botoes.append(botao('Cancelar', () => caixa.close()), botao(acao, () => {
         caixa.close();
@@ -130,7 +131,7 @@
       if (salvando || conflito) return;
       ++versaoAviso;
       bloquearEnvio(true);
-      status.textContent = compartilhada ? 'Salvando no teste compartilhado…' : 'Salvando…';
+      status.textContent = online ? 'Salvando na Escala 2027…' : compartilhada ? 'Salvando no teste compartilhado…' : 'Salvando…';
       try {
         const envio = ctx.salvar(novas);
         if (typeof envio?.then === 'function') await envio;
@@ -197,6 +198,7 @@
       if (proximas.length) {
         corpo.append(botao('Organizar a equipe de outra missa', () => exibir('funcoes')));
       } else corpo.append(elemento('p', 'nota', 'Não há mais horários neste mês.'));
+      if (online) return;
       const limite = limiteHistorico();
       const antigas = r => chave(r).slice(0, 10) < limite;
       const manutencao = elemento('details', 'limpeza');
@@ -250,7 +252,7 @@
           funcoes: Object.fromEntries([...pessoas].filter(([, f]) => f)) };
         const novas = rows.slice();
         novas[idx < 0 ? novas.length : idx] = registro;
-        return salvar(novas, 'funcoes', compartilhada ? 'Equipe salva no teste compartilhado.' : 'Equipe salva nesta simulação.');
+        return salvar(novas, 'funcoes', online ? 'Equipe salva na Escala 2027.' : compartilhada ? 'Equipe salva no teste compartilhado.' : 'Equipe salva nesta simulação.');
       }, 'principal');
       const compartilhar = botao('Copiar equipe para WhatsApp', () => {
         copiar('*Funções da missa*\n' + horario(slot) + ' · ' + ctx.mes + '\n\n' +

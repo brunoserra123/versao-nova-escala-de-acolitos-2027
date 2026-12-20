@@ -1,7 +1,8 @@
 // Base de demonstração isolada da planilha e das chaves da versão publicada.
 (() => {
   'use strict';
-  if (window.ESCALA_SERVIDOR === true) return;
+  if (window.ESCALA_SERVIDOR === true || (window.location?.origin==='https://brunoserra123.github.io' &&
+      new URLSearchParams(window.location.search).get('modo')==='online')) return;
   const chave = 'perpetuo-socorro:escala-mobile:demonstracao:v1:registros';
   const pessoas = [
     'Ana Lima', 'Bruno', 'Clara Alves', 'Davi Reis', 'Elisa Cruz',
