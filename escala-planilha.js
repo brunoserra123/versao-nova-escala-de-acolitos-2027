@@ -67,6 +67,7 @@ const icons={
  check:'m5 12 4 4L19 6',plus:'M5 12h14M12 5v14',
  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v5m0-9v.3',
  settings:'M4 7h7m4 0h5M4 17h4m4 0h8M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM12 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+ refresh:'M20 11a8 8 0 0 0-13.7-4.6L4 9m0 0V4m0 5h5M4 13a8 8 0 0 0 13.7 4.6L20 15m0 0v5m0-5h-5',
  repeat:'m16 2 4 4-4 4m4-4H8a5 5 0 0 0-5 5v1m5 10-4-4 4-4m-4 4h12a5 5 0 0 0 5-5v-1',
  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
  search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5'
@@ -251,10 +252,12 @@ function updateShared(signedOut=false){
   if(month<startMonth())month=startMonth();
   render();
 }
+let oferecerAoTerminar;
 function travarEntrada(valor){
   busy=valor;$('login').disabled=valor;
   $('logout').disabled=valor;
   if(online)$('googleLogin').disabled=$('invite').disabled=valor;
+  if(!valor)oferecerAoTerminar?.();
 }
 async function entrarGoogle(){
   if(!online||acessoEquipe||busy||user)return;
@@ -993,4 +996,112 @@ if(shared){
       .catch(()=>syncNote('Não foi possível preparar o acesso offline. A prévia continua disponível com internet.'));
   }
 }
+// Esta verificação é independente da sincronização das missas e não envia dados da conta.
+function iniciarVersoes(){
+  const atual=$('appVersion')?.textContent.trim(),botao=$('appUpdate'),janela=$('updateDialog');
+  const formato=/^(\d{4})\.(0|[1-9]\d{0,5})$/;
+  const numero=v=>{const m=typeof v==='string'&&formato.exec(v);return m?Number(m[1])*1000000+Number(m[2]):-1;};
+  if(numero(atual)<0||!botao||!janela||window.ESCALA_PORTATIL||
+     window.location?.origin!=='https://brunoserra123.github.io')return;
+  const endereco=new URL(window.location.href);
+  if(endereco.searchParams.get('versao')===atual){
+    endereco.searchParams.delete('versao');
+    window.history.replaceState(null,'',endereco.pathname+endereco.search+endereco.hash);
+  }
+  const depois=$('updateLater'),agora=$('updateNow'),erro=$('updateError'),aviso=$('updateWarning');
+  let disponivel='',adiada='',consultando=false,pedidoManual=false,aplicando=false;
+  botao.hidden=false;
+  const ocupado=()=>busy||managing||$('joinSend').disabled||document.querySelector('dialog[open]');
+  const preenchendo=()=>!$('access').hidden&&($('invite').value||$('joinName').value||$('joinCode').value||
+    document.activeElement?.matches('input,textarea,select,[contenteditable="true"]'));
+  async function buscar(arquivo,formato){
+    const ctrl=new AbortController(),limite=setTimeout(()=>ctrl.abort(),10000);
+    try{
+      const res=await fetch(arquivo,{cache:'no-store',mode:'same-origin',credentials:'omit',
+        referrerPolicy:'no-referrer',redirect:'error',signal:ctrl.signal});
+      if(!res.ok)throw Error('Versão indisponível');
+      return await res[formato]();
+    }finally{clearTimeout(limite);}
+  }
+  function oferecer(manual=false){
+    if(!disponivel||document.hidden||janela.open)return;
+    if(!manual&&(adiada===disponivel||preenchendo()))return;
+    if(ocupado()){
+      if(busy&&!managing)oferecerAoTerminar=()=>{oferecerAoTerminar=null;oferecer();};
+      if(manual)notify('Termine a operação em andamento e toque em Atualizar.');
+      return;
+    }
+    $('updateText').textContent='Você está na versão '+atual+'. Quer usar a versão '+disponivel+' agora?';
+    aviso.textContent=online&&user?'Você precisará entrar novamente. Tenha seu código pessoal ou sua conta Google à mão.':
+      $('joinCode').value?'Guarde seu código antes de atualizar. Ele sairá desta tela.':
+      preenchendo()?'Os dados digitados nesta tela serão apagados.':'';
+    aviso.hidden=!aviso.textContent;
+    erro.hidden=true;erro.textContent='';
+    agora.textContent='Atualizar agora';
+    janela.showModal();
+  }
+  function indicar(versao){
+    disponivel=versao;
+    botao.toggleAttribute('data-new',!!versao);
+    botao.title=versao?'Versão '+versao+' disponível':'Verificar se há uma versão nova';
+    botao.setAttribute('aria-label',versao?'Atualizar para a versão '+versao:'Atualizar');
+  }
+  async function verificar(manual=false){
+    if(document.hidden||janela.open||aplicando)return;
+    if(manual){
+      pedidoManual=true;
+      botao.setAttribute('aria-busy','true');
+      botao.disabled=true;
+    }
+    if(consultando)return;
+    consultando=true;
+    try{
+      // A consulta automática compartilha a chave de cache de cada minuto no servidor.
+      const marca=manual?Date.now():Math.floor(Date.now()/60000);
+      const dados=await buscar('./versao.json?t='+marca,'json');
+      if(numero(dados?.versao)<0)throw Error('Versão inválida');
+      if(numero(dados.versao)>numero(atual)){
+        indicar(dados.versao);
+        oferecer(pedidoManual);
+      }else if(dados.versao===atual){
+        indicar('');
+        if(pedidoManual)notify('Você já está na versão '+atual+'.');
+      }else if(pedidoManual)notify('A nova versão ainda está sendo publicada. Tente novamente em instantes.');
+    }catch{
+      if(pedidoManual)notify('Não foi possível verificar a versão. Confira a conexão e tente novamente.');
+    }finally{
+      botao.disabled=false;botao.removeAttribute('aria-busy');
+      consultando=pedidoManual=false;
+    }
+  }
+  botao.onclick=()=>verificar(true);
+  depois.onclick=()=>{if(!aplicando){adiada=disponivel;janela.close();}};
+  janela.addEventListener('cancel',e=>{if(aplicando)e.preventDefault();else adiada=disponivel;});
+  agora.onclick=async()=>{
+    if(!janela.open||aplicando||!disponivel)return;
+    aplicando=agora.disabled=depois.disabled=true;
+    agora.textContent='Atualizando…';erro.hidden=true;
+    try{
+      // Confirme a publicação antes de descartar uma sessão que existe apenas nesta aba.
+      const html=await buscar('./index.html?versao='+disponivel,'text');
+      if(!html.includes('<span id="appVersion">'+disponivel+'</span>'))throw Error('Publicação incompleta');
+      const destino=new URL(window.location.href);
+      destino.searchParams.set('versao',disponivel);
+      window.location.replace(destino.href);
+    }catch{
+      erro.textContent='Não foi possível abrir a nova versão. Confira a conexão ou tente de novo em instantes.';
+      erro.hidden=false;
+      aplicando=agora.disabled=depois.disabled=false;
+      agora.textContent='Tentar novamente';
+    }
+  };
+  const conferir=()=>{if(!document.hidden)verificar();};
+  document.addEventListener('visibilitychange',conferir);
+  window.addEventListener('online',conferir);
+  window.addEventListener('pageshow',e=>{if(e.persisted)conferir();});
+  document.addEventListener('close',()=>oferecer(),true);
+  setInterval(conferir,60000);
+  conferir();
+}
+iniciarVersoes();
 })();

@@ -556,3 +556,66 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
  .roster-grid tbody tr .r-send-active small{grid-row:2;grid-column:1/-1}
  .roster-grid .roster-code-buttons .outline{font-size:.88rem}
 }
+
+/* Versão do aplicativo e atualização por escolha do usuário */
+.app-actions,#appUpdate,.update-symbol{display:flex;align-items:center;justify-content:center}
+.app-actions{gap:10px;flex:none}
+#appUpdate{position:relative;gap:6px;border:1px solid #c8ded4;color:var(--green);padding:0 12px;background:#f4faf7;font-size:.9rem}
+#appUpdate .ico{width:17px;height:17px;stroke-width:2}
+#appUpdate[data-new]{background:var(--green);color:white;border-color:var(--green)}
+#appUpdate[data-new]::after{content:"";position:absolute;top:-4px;right:-4px;height:10px;width:10px;border:2px solid white;border-radius:50%;background:#ee9a39}
+.app-release{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:7px;font-size:.8rem;font-weight:550;font-variant-numeric:tabular-nums;color:#536c63}
+#updateDialog{box-sizing:border-box;background:white;color:var(--ink);border:0;border-radius:22px;padding:26px;width:min(404px,calc(100% - 30px));max-width:100%;max-height:90dvh;box-shadow:0 20px 70px #112c263d}
+#updateDialog::backdrop{background:#092a247a;backdrop-filter:blur(3px)}
+.update-symbol{width:46px;height:46px;border-radius:50%;background:var(--mint);color:var(--green);margin-bottom:14px}
+.update-symbol .ico{width:23px;height:23px}
+#updateTitle{font-size:1.24rem;letter-spacing:-.4px;color:var(--green)}
+#updateText{margin-top:8px;line-height:1.5}
+#updateWarning,#updateError{margin-top:12px;font-size:.91rem;color:var(--muted)}
+#updateError{color:#933f31}
+.update-actions{display:grid;grid-template-columns:1fr 1.5fr;gap:10px;margin-top:22px}
+.update-actions button{padding-inline:6px}
+@media(hover:hover){#appUpdate:not([data-new]):hover{background:var(--mint)}}
+@media(prefers-reduced-motion:no-preference){
+ #appUpdate[aria-busy=true] .ico{animation:app-check 1.15s linear infinite}
+ @keyframes app-check{to{transform:rotate(360deg)}}
+}
+@media(min-width:781px) and (max-width:1160px){
+ .topline:has(#appUpdate:not([hidden])) #username{display:none}
+ .app-actions,.app-actions .endbar{gap:3px}
+ #tabs:has(#openRoster:not([hidden])){gap:7px}
+ #tabs button{padding-inline:3px;font-size:.87rem;gap:5px}
+}
+@media(min-width:781px) and (max-width:980px){
+ .topline:has(#appUpdate:not([hidden])) #tabs .ico,.app-actions #profile .ico{display:none}
+ .topline{gap:6px}
+ .topline #tabs{gap:5px}
+ .app-actions #profile{padding-inline:2px}
+ #appUpdate{padding-inline:7px;font-size:.84rem}
+}
+@media(max-width:780px){
+ .app-actions,.app-actions .endbar{gap:3px}
+ #appUpdate{font-size:.84rem;gap:5px;padding-inline:9px}
+}
+@media(max-width:535px){
+ .app-actions #profile .ico{display:none}
+ .app-actions #profile{padding-inline:5px}
+ .app-actions #username{max-width:58px}
+ .app-actions,.app-actions .endbar{gap:0}
+}
+@media(max-width:465px){
+ .app-actions #username{display:none}
+ .topline:has(#endbar:not([hidden])) .logo{font-size:1rem;gap:4px}
+ .topline:has(#endbar:not([hidden])) .logo small{font-size:.71rem}
+ #appUpdate{padding-inline:7px;font-size:.81rem}
+}
+@media(max-width:390px){
+ .topline:has(#endbar:not([hidden])) .logo img{display:none}
+ .app-actions:has(#endbar:not([hidden])) #appUpdate .ico{display:none}
+ #updateDialog{padding:21px}
+ .update-actions button{font-size:.87rem}
+}
+@media(max-width:340px){
+ .logo small{display:none}
+ .topline:has(#endbar:not([hidden])) .logo{max-width:105px}
+}
