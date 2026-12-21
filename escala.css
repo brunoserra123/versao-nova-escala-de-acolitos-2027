@@ -489,5 +489,27 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 .join-actions .outline{width:auto;flex:1}
 #joinCode{font:1rem ui-monospace,Consolas,monospace}
 #joinSaved:not(:empty){margin-top:10px;color:var(--accent);font-size:.9rem;line-height:1.45}
+.admin-group{margin:0 0 18px;padding:12px 18px 16px;background:#fff;border:1px solid #cbded6;border-radius:18px;box-shadow:var(--shadow);display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:3px 24px}
+.admin-group-heading,.admin-group-heading h2,.admin-group-actions,.admin-group button{display:flex;align-items:center}
+.admin-group-heading{justify-content:space-between;gap:8px}
+.admin-group-heading h2{color:var(--green);font-size:1.055rem;gap:8px}
+#adminGroupManage{font-size:.88rem;color:var(--accent);gap:2px;min-height:40px}
+#adminGroupManage .ico{width:16px}
+.group-url{display:block;min-width:0;overflow-wrap:anywhere;color:#12644f;text-decoration:underline;text-decoration-color:#97bdb1;text-underline-offset:3px;font-size:.9rem;line-height:1.55;user-select:text}
+.group-url:focus-visible{outline:3px solid #ba721a;outline-offset:3px}
+.group-share .group-url,.coord-dialog .group-url{margin:8px 0 14px}
+.admin-group-actions{grid-area:1/2/3/3;gap:9px}
+.admin-group-actions button{justify-content:center;gap:7px;min-height:46px;width:auto;white-space:nowrap;padding:8px 16px}
+.admin-group-actions .ico{width:19px;height:19px}
+@media(max-width:800px){
+ .admin-group{grid-template-columns:minmax(0,1fr);gap:5px;padding:9px 15px 15px;margin-bottom:14px}
+ .admin-group-actions{grid-area:auto;display:grid;grid-template-columns:1fr 1fr;margin-top:8px}
+ .admin-group-actions button{padding-inline:5px;font-size:.91rem}
+}
+@media(max-width:380px){
+ .admin-group-actions button{gap:5px;font-size:.85rem}
+ .admin-group-heading h2{font-size:.97rem}
+ .admin-group .group-url{font-size:.86rem}
+}
 @media(max-width:780px){#requestBadge{left:calc(50% + 6px);right:auto;top:4px}}
 @media(max-width:420px){#access:has(#joinWait:not([hidden])){padding:16px}.join-ticket{padding:12px}.join-actions button{padding-inline:8px}}

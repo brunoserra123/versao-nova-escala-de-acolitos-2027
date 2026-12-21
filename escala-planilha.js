@@ -52,6 +52,8 @@ let month=startMonth(), filter='weekend', user='Bruno', groups=[],slots=[],mine=
 if(shared)user='';
 else try { const saved=localStorage.getItem(profileKey);if(saved===''||people.includes(saved)) user=saved; } catch {}
 const icons={
+ link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
+ copy:'M9 9h12v12H9zM15 6V3H3v12h3',
  table:'M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM3 9h18M3 15h18M10 9v12',
  calendar:'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4M17 3v4M3 10h18M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1',
  bookmark:'M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z',
@@ -152,6 +154,7 @@ function updateShared(signedOut=false){
   if(user&&concluirPedido)concluirPedido();
   $('logout').hidden=!user;
   $('openRoster').hidden=!(online&&user&&db.coord);
+  atualizarLinkGrupo();
   if($('requestBadge')){
     const n=online&&user&&db.coord?db.pedidos?.().length||0:0;
     $('requestBadge').hidden=!n;
@@ -540,14 +543,67 @@ function coord(aba='painel',inicio=''){
     versao=db.versao;
   };
   window.abrirCoordenacao({aba,inicio,mes:A.monthLabel(month),refMes:month,slots,nomes:people,rows:db.ler(),salvar:shared?gravar:save,avisar:notify,compartilhada:shared,online,
-    gerarCodigos:online&&user&&db.coord?convites:undefined});
+    gerarCodigos:online&&user&&db.coord?convites:undefined,
+    mostrarLinkGrupo:online&&user&&db.coord?ancoraGrupo:undefined});
 }
 const tipoEquipe=tipo=>tipo==='coroinha'?'Coroinha':tipo==='acolito'?'Acólito':'Participante';
-function planilhaEquipe(){
+function linkGrupo(){
+  if(!online||!user||!db.coord)return '';
+  const chave=db.grupo?.();
+  return typeof chave==='string'&&/^[a-f0-9]{32}$/.test(chave)?
+    'https://brunoserra123.github.io/versao-nova-escala-de-acolitos-2027/?modo=online&acesso=grupo#'+chave:'';
+}
+function ancoraGrupo(){
+  const link=linkGrupo();
+  if(!link)return null;
+  const a=el('a','group-url',link);
+  a.href=link;a.target='_blank';a.rel='noopener noreferrer';
+  return a;
+}
+function atualizarLinkGrupo(){
+  const card=$('adminGroupCard');
+  if(!card)return;
+  const link=linkGrupo(),a=$('adminGroupLink');
+  card.hidden=!(online&&user&&db.coord);
+  $('adminGroupEmpty').hidden=card.hidden||!!link;
+  a.hidden=$('adminGroupActions').hidden=$('adminGroupCopy').hidden=$('adminGroupWhats').hidden=!link;
+  if(a.textContent!==link)a.textContent=link;
+  if(!link)a.removeAttribute('href');
+  else if(a.href!==link)a.href=link;
+}
+function abrirWhatsGrupo(link){
+  if(!link||link!==linkGrupo())return false;
+  const texto=['Escala de Acólitos e Coroinhas 2027','',
+    'Abra o link, informe seu nome e escolha sua função. Guarde seu código pessoal e aguarde a aprovação da coordenação. Depois, entre com o seu código. Não compartilhe o código no grupo.','',link].join('\n');
+  try{
+    window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank','noopener,noreferrer');
+    return true;
+  }catch{return false;}
+}
+if(online&&$('adminGroupCard')){
+  $('adminGroupManage').onclick=()=>planilhaEquipe('grupo');
+  $('adminGroupCopy').onclick=async()=>{
+    const link=linkGrupo();
+    if(!link||link!==$('adminGroupLink').textContent)return;
+    try{
+      await navigator.clipboard.writeText(link);
+      if(link===linkGrupo())notify('Link copiado. Cole no grupo da equipe.');
+    }catch{
+      if(link===linkGrupo())notify('Segure o link ou clique com o botão direito para copiá-lo.');
+    }
+  };
+  $('adminGroupWhats').onclick=()=>{
+    const link=linkGrupo();
+    if(!link||link!==$('adminGroupLink').textContent)return;
+    notify(abrirWhatsGrupo(link)?'Escolha o grupo e confirme o envio no WhatsApp.':'Use Copiar link e cole no grupo da equipe.');
+  };
+}
+function planilhaEquipe(inicio){
   if(!online||!user||!db.coord||busy)return;
   descartarPlanilha();
   limparPlanilha=window.abrirPlanilhaEquipe({
     db,modal,body,dialog,button,icon,el,tipoEquipe,abrirWhatsApp,mensagemConvite,
+    linkGrupo,ancoraGrupo,abrirWhatsGrupo,abrirGrupo:inicio==='grupo',
     autorizado:()=>online&&!!user&&db.coord,
     async operar(fn){
       if(!online||!user||!db.coord||busy)throw Error('Atualize a escala e tente novamente.');

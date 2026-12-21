@@ -187,6 +187,8 @@
 
     function painel() {
       if (online && typeof ctx.gerarCodigos === 'function') {
+        const link=ctx.mostrarLinkGrupo?.();
+        if(link)corpo.append(elemento('h3','','Link do grupo'),link);
         corpo.append(botao('Gerador de códigos', () => {
           dialog.close();
           ctx.gerarCodigos();

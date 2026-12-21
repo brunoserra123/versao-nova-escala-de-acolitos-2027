@@ -83,10 +83,7 @@ window.abrirPlanilhaEquipe=function(ctx){
   }
   // O link permite solicitar acesso. A aprovação usa o código que a pessoa já guardou.
   const temGrupo=()=>typeof db.grupo==='function'&&typeof db.pedidos==='function';
-  const linkGrupo=()=>{
-    const chave=db.grupo();
-    return /^[a-f0-9]{32}$/.test(chave)?'https://brunoserra123.github.io/versao-nova-escala-de-acolitos-2027/?modo=online&acesso=grupo#'+chave:'';
-  };
+  const {linkGrupo,ancoraGrupo,abrirWhatsGrupo}=ctx;
   const pedidosPrimeiro=mensagem=>grupo(mensagem,true);
   function atalhosGrupo(){
     const atalhos=el('div','group-entry'),total=db.pedidos().length;
@@ -108,7 +105,7 @@ window.abrirPlanilhaEquipe=function(ctx){
       acoes.append(botao('Criar link do grupo',()=>salvar(()=>db.planilha('abrirGrupo',{}),null,
         'Link criado. Copie ou escolha o grupo no WhatsApp.',grupo),'cta','plus'));
     }else{
-      compartilhar.append(el('p','muted','Quem receber o link poderá pedir acesso. Só entra na escala quem você aprovar.'));
+      compartilhar.append(ancoraGrupo(),el('p','muted','Quem receber o link poderá pedir acesso. Só entra na escala quem você aprovar.'));
       const versao=tela;
       acoes.append(botao('Copiar link do grupo',async()=>{
         if(link!==linkGrupo())return;
@@ -126,12 +123,9 @@ window.abrirPlanilhaEquipe=function(ctx){
       },'outline'),
       botao('WhatsApp',()=>{
         if(link!==linkGrupo())return;
-        const texto=['Escala de Acólitos e Coroinhas 2027','',
-          'Abra o link, informe seu nome e escolha sua função. Guarde seu código pessoal e aguarde a aprovação da coordenação. Depois, entre com o seu código. Não compartilhe o código no grupo.','',link].join('\n');
-        try{
-          window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank','noopener,noreferrer');
-          status.textContent='Escolha o grupo e confirme o envio no WhatsApp. Se ele não abrir, use “Copiar link do grupo”.';
-        }catch{status.textContent='Copie o link e cole no grupo da equipe.';}
+        status.textContent=abrirWhatsGrupo(link)?
+          'Escolha o grupo e confirme o envio no WhatsApp. Se ele não abrir, use “Copiar link do grupo”.':
+          'Copie o link e cole no grupo da equipe.';
       },'r-whats','chat'),
       botao('Pausar link',()=>{
         abrir('Pausar link do grupo?');
@@ -381,7 +375,7 @@ window.abrirPlanilhaEquipe=function(ctx){
     desenhar();
     if(posicao>0)modal.scrollTop=posicao;
   }
-  lista();
+  if(ctx.abrirGrupo&&temGrupo())grupo();else lista();
   return ()=>{aberta=false;gerados.clear();};
 };
 })();

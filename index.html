@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="marca.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="escala.css?v=202711">
+  <link rel="stylesheet" href="escala.css?v=202712">
   <link rel="stylesheet" href="coordenacao.css">
 </head>
 <body>
@@ -90,6 +90,18 @@
       <button id="generateCodes" hidden><i data-icon="people"></i>Gerador de códigos</button>
       <button type="button" id="logout" hidden><i data-icon="logout"></i>Sair</button>
     </div>
+    <section id="adminGroupCard" class="admin-group" hidden aria-labelledby="adminGroupTitle">
+      <div class="admin-group-heading">
+        <h2 id="adminGroupTitle"><i data-icon="link"></i>Link do grupo</h2>
+        <button type="button" id="adminGroupManage" aria-haspopup="dialog">Gerenciar<i data-icon="right"></i></button>
+      </div>
+      <a id="adminGroupLink" class="group-url" target="_blank" rel="noopener noreferrer" hidden></a>
+      <p id="adminGroupEmpty" class="muted" hidden>Sem link ativo. Toque em Gerenciar para criar um link.</p>
+      <div class="admin-group-actions" id="adminGroupActions" hidden>
+        <button type="button" id="adminGroupCopy" class="outline" hidden><i data-icon="copy"></i>Copiar link</button>
+        <button type="button" id="adminGroupWhats" class="r-whats" hidden><i data-icon="chat"></i>WhatsApp</button>
+      </div>
+    </section>
     <div id="syncStatus" class="sync" role="status" hidden></div>
     <section class="next" id="nextService" aria-label="Minha próxima missa" hidden></section>
     <div class="columns">
@@ -136,9 +148,9 @@
   <script src="rede.js?v=202711"></script>
   <script src="dados.js"></script>
   <script src="agenda.js"></script>
-  <script src="coordenacao.js?v=202707"></script>
+  <script src="coordenacao.js?v=202712"></script>
   <script src="importar-equipe.js?v=202711"></script>
-  <script src="planilha-equipe.js?v=202711"></script>
-  <script src="escala-planilha.js?v=202711"></script>
+  <script src="planilha-equipe.js?v=202712"></script>
+  <script src="escala-planilha.js?v=202712"></script>
 </body>
 </html>
