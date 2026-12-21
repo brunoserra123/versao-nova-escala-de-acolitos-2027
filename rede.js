@@ -52,6 +52,12 @@
         erro.status=response.status;
         throw erro;
       }
+      if(acao==='verCodigo'){
+        if(anterior!==estado||identidade!==sessao||!estado?.coord||result.nome!==body.nome||
+           result.edicao!==body.edicao||typeof result.codigo!=='string'||!/^[a-f0-9]{32}$/.test(result.codigo))
+          throw Error('Resposta inválida.');
+        return result.codigo;
+      }
       if(apenasPedidos){
         // Preserve a revisão e os dados que o coordenador está editando.
         if(anterior!==estado||identidade!==sessao)return false;
@@ -142,6 +148,12 @@
       if(!online||params?.get('acesso')!=='grupo'||estado||sessao||!/^[a-f0-9]{32}$/.test(grupo))
         throw Error('Abra o link completo do grupo.');
       return solicitar('pedir',{grupo,nome,tipo});
+    },
+    verCodigo:(nome,edicao)=>{
+      if(!online||!estado?.coord||!sessao)throw Error('Acesso da coordenação.');
+      if(!Number.isSafeInteger(edicao)||!estado.membros?.some(m=>m.ativo&&!m.pendente&&m.nome===nome&&m.edicao===edicao))
+        throw Error('Atualize a planilha antes de consultar o código.');
+      return solicitar('verCodigo',{nome,edicao,nomeEsperado:estado.nome});
     },
     planilha:(acao,dados)=>{
       if(!online||!estado?.coord||!['cadastrar','contato','emitir','abrirGrupo','pausarGrupo','aprovarPedido','recusarPedido'].includes(acao))throw Error('Acesso da coordenação.');

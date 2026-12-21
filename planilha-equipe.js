@@ -1,4 +1,4 @@
-// Planilha restrita à coordenação. Os códigos emitidos só existem enquanto a janela está aberta.
+// Planilha privada da coordenação. A consulta de código é individual.
 (() => {
 'use strict';
 const mostrarFone=s=>!s?'Adicionar número':/^55\d{10,11}$/.test(s)?
@@ -27,7 +27,73 @@ window.abrirPlanilhaEquipe=function(ctx){
     };
   }
   const paragrafo=t=>el('p','explain',t);
+  let revelado=null,copiaManual=null;
+  function esquecerConsulta(){
+    if(revelado)revelado.value='';
+    if(copiaManual)copiaManual.value='';
+    revelado=copiaManual=null;
+  }
+  function exibirCodigo(m,valor){
+    abrir('Código de acesso');
+    body.append(el('h3','participant-name',m.nome));
+    const campoCodigo=campo('textarea','rosterCode','Código pessoal',valor);
+    campoCodigo.rows=2;
+    campoCodigo.readOnly=true;campoCodigo.spellcheck=false;campoCodigo.autocapitalize='off';
+    revelado=campoCodigo;
+    const nota=el('p','roster-status');nota.setAttribute('role','status');
+    const disponivel=()=>{
+      const atual=membro(m.nome);
+      return ativa()&&revelado===campoCodigo&&campoCodigo.value&&atual?.ativo&&atual.edicao===m.edicao;
+    };
+    async function copiar(convite){
+      if(!disponivel())return;
+      try{
+        await navigator.clipboard.writeText(convite?mensagemConvite(campoCodigo.value):campoCodigo.value);
+        if(disponivel())nota.textContent=convite?'Link e código copiados. Compartilhe no privado.':'Código copiado.';
+      }catch{
+        if(!disponivel())return;
+        if(convite&&!copiaManual){
+          copiaManual=campo('textarea','rosterCopy','Convite para '+m.nome,mensagemConvite(campoCodigo.value));
+          copiaManual.readOnly=true;copiaManual.rows=7;
+        }
+        const alvo=convite?copiaManual:campoCodigo;
+        alvo.focus();alvo.select?.();
+        nota.textContent='Use a opção Copiar do aparelho.';
+      }
+    }
+    const acoes=el('div','roster-code-buttons');
+    acoes.append(botao('Copiar código',()=>copiar(false)),botao('Copiar convite',()=>copiar(true)));
+    body.append(acoes,botao('WhatsApp',()=>{
+      if(!disponivel())return;
+      nota.textContent=abrirWhatsApp(campoCodigo.value,membro(m.nome).telefone)?
+        'Confira o destinatário antes de enviar.':'Use Copiar convite e cole na conversa particular.';
+    },'r-whats','chat'),nota,paragrafo('O código continua o mesmo. Compartilhe só com esta pessoa. O link do WhatsApp pode ficar no histórico do navegador.'),voltar());
+  }
+  async function consultar(m){
+    if(!ativa()||espera||!m.ativo)return;
+    espera=true;
+    abrir('Código de acesso');
+    const versao=tela;
+    body.append(paragrafo('Consultando o código de '+m.nome+'…'));
+    try{
+      const valor=await operar(()=>db.verCodigo(m.nome,m.edicao));
+      if(!ativa()||versao!==tela)return;
+      const atual=membro(m.nome);
+      if(!atual?.ativo||atual.edicao!==m.edicao||typeof valor!=='string'||!/^[0-9a-f]{32}$/.test(valor))
+        throw Error('Atualize a planilha antes de consultar o código.');
+      exibirCodigo(atual,valor);
+    }catch(err){
+      if(!ativa()||versao!==tela)return;
+      abrir('Código indisponível');
+      body.append(el('h3','participant-name',m.nome),paragrafo(err.message));
+      const atual=membro(m.nome);
+      if(err.status===409&&atual?.ativo&&atual.edicao===m.edicao)
+        body.append(botao('Gerar novo',()=>alterar(atual,'renovar'),'cta'));
+      body.append(voltar());
+    }finally{espera=false;}
+  }
   function abrir(titulo,ampla=false){
+    esquecerConsulta();
     refletirFila=null;
     tela++;
     dialog(titulo);
@@ -269,7 +335,7 @@ window.abrirPlanilhaEquipe=function(ctx){
       for(const c of res)lembrar(c.nome,c.codigo);
       if(filtro==='Pendente')filtro='Todos';
     },nomes.length===1?'Código gerado para '+nomes[0]+'. Toque em WhatsApp na mesma linha.':
-      nomes.length+' códigos gerados. Use o WhatsApp de cada pessoa antes de fechar.');
+      nomes.length+' códigos gerados. Use o WhatsApp de cada pessoa para enviar o convite.');
   }
   function lote(pendentes){
     const nomes=pendentes.slice(0,100).map(p=>p.nome);
@@ -283,7 +349,7 @@ window.abrirPlanilhaEquipe=function(ctx){
     abrir(bloquear?'Bloquear acesso?':m.ativo?'Renovar código?':'Reativar acesso?');
     body.append(el('h3','participant-name',m.nome),
       paragrafo(bloquear?'O código e as sessões serão cancelados. As inscrições serão mantidas.':
-      m.ativo?'O código anterior deixará de funcionar e as sessões abertas serão encerradas. Para enviar de novo, gere um novo código e toque em WhatsApp.':
+      m.ativo?'O código anterior deixará de funcionar e as sessões abertas serão encerradas. Se quiser apenas reenviar o código atual, volte e toque em Ver código.':
       'Um novo código vai liberar o acesso desta pessoa à escala.'),
       botao(bloquear?'Bloquear acesso':'Gerar novo código',()=>salvar(()=>db.gerir(acao,m.nome),valor=>{
         gerados.delete(m.nome);
@@ -311,7 +377,7 @@ window.abrirPlanilhaEquipe=function(ctx){
     ferramentas.append(pesquisa,escolha,atualizarB);
     const status=el('p','roster-status',mensagem);status.setAttribute('role','status');
     const ajuda=el('p','roster-tip',gerados.size?
-      'Envie os códigos antes de fechar a planilha. Depois, você precisará renová-los para enviar de novo. O endereço do WhatsApp pode ficar no histórico.':
+      'Use Ver código para consultar o acesso atual e Gerar novo para substituí-lo. O link do WhatsApp pode ficar no histórico.':
       'Só a coordenação vê esta planilha. Sem número salvo, escolha a conversa no WhatsApp.');
     const pend=el('div','roster-pending');
     const barraGrupo=el('div');
@@ -356,6 +422,11 @@ window.abrirPlanilhaEquipe=function(ctx){
         else if(m.pendente)cod.append(acao('Gerar código',()=>emitir([m.nome]),'outline'));
         else if(!m.ativo)cod.append(acao('Reativar',()=>alterar(m,'renovar'),'outline'));
         else{
+          cod.className='r-code r-code-active';
+          envio.className='r-send r-send-active';
+          const acoesCodigo=el('div','roster-code-buttons');
+          acoesCodigo.append(acao('Ver código',()=>consultar(m),'outline'),acao('Gerar novo',()=>alterar(m,'renovar'),'outline'));
+          cod.append(acoesCodigo);
           if(pronto)cod.append(acao('Copiar convite',async()=>{
             const original=codigo(membro(m.nome));
             if(!original)return;
@@ -366,23 +437,22 @@ window.abrirPlanilhaEquipe=function(ctx){
               if(!ativa()||!codigo(membro(m.nome)))return;
               abrir('Copiar convite');
               const txt=campo('textarea','rosterCopy','Mensagem para '+m.nome,mensagemConvite(original));
-              txt.readOnly=true;txt.rows=8;body.append(voltar());txt.focus();txt.select?.();
+              copiaManual=txt;txt.readOnly=true;txt.rows=8;body.append(voltar());txt.focus();txt.select?.();
             }
           },'roster-link'));
-          cod.append(acao('Renovar',()=>alterar(m,'renovar'),'roster-link'));
         }
         if(m.ativo){
           const retorno=el('small','');retorno.hidden=true;
           const whats=acao('WhatsApp',()=>{
             const atual=membro(m.nome),valor=codigo(atual);
-            if(!valor)return alterar(m,'renovar');
+            if(!valor)return consultar(m);
             const ok=abrirWhatsApp(valor,atual.telefone);
             status.textContent=ok?'Confira a conversa de '+m.nome+' antes de enviar. Se o WhatsApp não abrir, use Copiar convite.':
               'Use Copiar convite e cole a mensagem na conversa particular.';
             retorno.textContent=ok?'Confira o envio no WhatsApp.':'Use Copiar convite.';
             retorno.hidden=false;
           },pronto?'r-whats':'outline r-whats r-wait','chat');
-          whats.title=pronto?'Enviar convite de '+m.nome:'Renove o código antes de enviar';
+          whats.title=pronto?'Enviar convite de '+m.nome:'Ver código de '+m.nome+' antes de enviar';
           envio.append(whats,retorno,acao('Bloquear',()=>alterar(m,'bloquear'),'roster-link block-link'));
         }else envio.append(el('small','',temPedido?'Aguarda aprovação':m.pendente?'Gere o código':'Sem acesso'));
         linha.append(nome,tipo,contato,acesso,cod,envio);tbody.append(linha);
@@ -401,7 +471,7 @@ window.abrirPlanilhaEquipe=function(ctx){
   if(ctx.abrirPedidos&&temGrupo())pedidosPrimeiro();
   else if(ctx.abrirGrupo&&temGrupo())grupo();
   else lista();
-  const limpar=()=>{aberta=false;gerados.clear();refletirFila=null;};
+  const limpar=()=>{esquecerConsulta();aberta=false;gerados.clear();refletirFila=null;};
   limpar.atualizarFila=()=>{if(ativa()&&!espera)refletirFila?.();};
   return limpar;
 };

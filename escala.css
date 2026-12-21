@@ -384,10 +384,10 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 .roster-grid :is(th,td):first-child{padding-left:16px}
 .roster-grid tbody :is(th,td){border-top:1px solid var(--line)}
 .roster-grid tbody tr:nth-child(even){background:#fafcfb}
-.roster-grid:not(.roster-review) thead th:nth-child(1){width:19%}
-.roster-grid:not(.roster-review) thead th:nth-child(2){width:11%}
-.roster-grid:not(.roster-review) thead th:nth-child(3){width:20%}
-.roster-grid:not(.roster-review) thead th:nth-child(4){width:16%}
+.roster-grid:not(.roster-review) thead th:nth-child(1){width:17%}
+.roster-grid:not(.roster-review) thead th:nth-child(2){width:10%}
+.roster-grid:not(.roster-review) thead th:nth-child(3){width:18%}
+.roster-grid:not(.roster-review) thead th:nth-child(4){width:15%}
 .roster-grid small{display:block;margin-top:4px;font-size:.77rem}
 .roster-grid button{font-size:.85rem;line-height:1.25;padding:6px;min-height:38px;max-width:100%}
 .roster-grid .outline,.r-whats{min-height:42px}
@@ -539,3 +539,20 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 }
 @media(max-width:780px){#requestBadge{left:calc(50% + 6px);right:auto;top:4px}}
 @media(max-width:420px){#access:has(#joinWait:not([hidden])){padding:16px}.join-ticket{padding:12px}.join-actions button{padding-inline:8px}}
+
+/* Só as linhas com acesso ativo oferecem consulta e renovação. */
+.roster-code-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.roster-code-buttons .outline{padding:7px 3px;min-height:44px;font-size:.91rem;line-height:1.22;width:100%;margin:0}
+.roster-code-buttons .outline:first-child{background:var(--mint);color:var(--green)}
+.roster-grid .roster-code-buttons{margin:0;gap:5px}
+.roster-grid .roster-code-buttons .outline{font-size:.81rem;padding-inline:3px}
+#rosterCode{min-height:0;word-break:break-all;resize:none;font:1rem/1.5 ui-monospace,Consolas,monospace;background:var(--paper);letter-spacing:0;user-select:all}
+@media(min-width:971px){
+ .roster-grid:not(.roster-review) thead th:nth-child(5){width:24%}
+}
+@media(max-width:970px){
+ .roster-grid tbody tr .r-code-active{grid-column:1/-1;grid-row:4}
+ .roster-grid tbody tr .r-send-active{grid-column:1/-1;grid-row:5;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;border-top:0;padding-top:2px}
+ .roster-grid tbody tr .r-send-active small{grid-row:2;grid-column:1/-1}
+ .roster-grid .roster-code-buttons .outline{font-size:.88rem}
+}

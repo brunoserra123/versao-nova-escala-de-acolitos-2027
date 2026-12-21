@@ -792,20 +792,48 @@ function convites(){
   lupa.append(icon('search'),busca);
   body.append(lupa,lista);
 }
-function editInvitation({nome,ativo,tipo}){
+function editInvitation(membro,mensagem=''){
+  const {nome,ativo,tipo,edicao}=membro;
   dialog('Acesso à escala');
-  body.append(el('h3','participant-name',nome),el('p','explain',tipoEquipe(tipo)+(ativo?' · Acesso ativo.':' · Acesso bloqueado.')),
-    button(ativo?'Renovar código':'Reativar com novo código',()=>{
-      dialog(ativo?'Renovar código?':'Reativar acesso?');
-      body.append(el('p','explain participant-name',ativo?
-        'O código anterior de '+nome+' deixará de funcionar e as sessões abertas serão encerradas.':
-        nome+' poderá voltar a acessar a escala com o novo código.'),
-        button('Gerar novo código',()=>manageInvitation('renovar',nome),'cta'),
-        button('Cancelar',convites,'outline'));
-    },'cta'));
-  if(ativo)body.append(button('Bloquear acesso',()=>confirmAction('Bloquear acesso?',
-    nome+' perderá o acesso à escala. As inscrições anteriores ficarão preservadas.',
-    'Bloquear',()=>manageInvitation('bloquear',nome)),'outline red'));
+  body.append(el('h3','participant-name',nome),el('p','explain',tipoEquipe(tipo)+(ativo?' · Acesso ativo.':' · Acesso bloqueado.')));
+  if(mensagem){
+    const aviso=el('p','explain',mensagem);
+    aviso.setAttribute('role','alert');body.append(aviso);
+  }
+  function renovar(){
+    dialog(ativo?'Renovar código?':'Reativar acesso?');
+    body.append(el('p','explain participant-name',ativo?
+      'O código anterior de '+nome+' deixará de funcionar e as sessões abertas serão encerradas.':
+      nome+' poderá voltar a acessar a escala com o novo código.'),
+      button('Gerar novo código',()=>manageInvitation('renovar',nome),'cta'),
+      button('Cancelar',()=>editInvitation(membro),'outline'));
+  }
+  async function consultar(){
+    if(!online||!user||!db.coord||busy)return;
+    busy=managing=true;$('closeSheet').disabled=true;
+    dialog('Código de acesso');
+    const aviso=el('p','explain','Consultando o código de '+nome+'…');
+    aviso.setAttribute('role','status');body.append(aviso);
+    try{
+      const codigo=await db.verCodigo(nome,edicao);
+      if(user&&db.coord&&modal.open)showPersonalCode(nome,codigo);
+    }catch(err){
+      if(err.status===401||!db.nome){
+        managing=false;$('invite').value='';updateShared(true);$('loginStatus').textContent=err.message;
+      }else if(modal.open&&user&&db.coord){
+        editInvitation(membro,err.message);
+      }
+    }finally{
+      busy=managing=false;$('closeSheet').disabled=false;
+    }
+  }
+  if(ativo){
+    const acoes=el('div','roster-code-buttons');
+    acoes.append(button('Ver código',consultar,'outline'),button('Gerar novo',renovar,'outline'));
+    body.append(acoes,button('Bloquear acesso',()=>confirmAction('Bloquear acesso?',
+      nome+' perderá o acesso à escala. As inscrições anteriores ficarão preservadas.',
+      'Bloquear',()=>manageInvitation('bloquear',nome)),'outline red'));
+  }else body.append(button('Reativar com novo código',renovar,'cta'));
   body.append(button('Voltar à equipe',convites,'quiet full'));
 }
 function invitationError(message){
