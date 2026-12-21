@@ -9,7 +9,8 @@ if(typeof window.ESCALA_SERVIDOR!=='boolean'){
   return;
 }
 const shared=window.ESCALA_SERVIDOR,online=shared&&window.ESCALA_ONLINE===true;
-const acessoEquipe=online&&new URLSearchParams(window.location.search).get('acesso')==='equipe';
+const acessoGrupo=online&&new URLSearchParams(window.location.search).get('acesso')==='grupo';
+const acessoEquipe=acessoGrupo||online&&new URLSearchParams(window.location.search).get('acesso')==='equipe';
 const enderecoEquipe='https://brunoserra123.github.io/versao-nova-escala-de-acolitos-2027/?modo=online&acesso=equipe';
 const orientacao=acessoEquipe?'Digite o código pessoal que recebeu da coordenação. Seu nome aparecerá na escala assim que você entrar.':
   'Use o código pessoal que você recebeu da coordenação.';
@@ -28,6 +29,7 @@ function abrirWhatsApp(codigo,telefone=''){
   }catch{return false;}
 }
 const A=window.agenda,db=shared?window.escalaRede:window.escalaLocal;
+let concluirPedido;
 if(online){
   document.title='Escala do Altar 2027';
   $('accessTitle').textContent='Escala 2027';
@@ -147,8 +149,15 @@ function updateShared(signedOut=false){
     $('welcomeTitle').className='welcome-name';
   }
   $('access').hidden=!!user;
+  if(user&&concluirPedido)concluirPedido();
   $('logout').hidden=!user;
   $('openRoster').hidden=!(online&&user&&db.coord);
+  if($('requestBadge')){
+    const n=online&&user&&db.coord?db.pedidos?.().length||0:0;
+    $('requestBadge').hidden=!n;
+    $('requestBadge').textContent=n?String(n):'';
+    $('openRoster').title=n?(n===1?'1 pedido de acesso':n+' pedidos de acesso'):'Planilha da equipe';
+  }
   $('goCoord').hidden=$('openRoles').hidden=!db.coord;
   if($('generateCodes'))$('generateCodes').hidden=!(online&&user&&db.coord);
   if(!user)return;
@@ -211,6 +220,85 @@ function login(){
   const code=$('invite').value.trim();
   if(!code){$('loginStatus').textContent=online?'Digite seu código pessoal.':'Cole o código do convite para entrar.';return;}
   return sync('entrar',()=>db.entrar(code));
+}
+function prepararPedido(){
+  const grupo=window.location.hash.slice(1);
+  const valido=/^[0-9a-f]{32}$/.test(grupo);
+  const nome=$('joinName'),status=$('loginStatus'),codigo=$('joinCode'),salvo=$('joinSaved');
+  const alternar=$('joinSwitch'),mostrar=$('joinShow'),copiar=$('joinCopy'),verificar=$('joinCheck');
+  const botoes=[['acolito',$('joinAcolito')],['coroinha',$('joinCoroinha')]];
+  let tipo='',tela='',enviando=false;
+  function escolher(valor){
+    tipo=valor;
+    for(const [v,b] of botoes)b.setAttribute('aria-pressed',String(v===tipo));
+  }
+  function abrir(passo){
+    tela=passo;
+    $('joinAsk').hidden=passo!=='pedido';
+    $('joinWait').hidden=passo!=='espera';
+    $('viaCode').hidden=passo!=='entrar';
+    alternar.hidden=passo==='espera'||!valido;
+    alternar.textContent=passo==='pedido'?'Já tenho código':'Pedir meu acesso';
+    $('accessTitle').textContent=passo==='pedido'?'Participar da escala':passo==='espera'?'Pedido enviado':'Entrar na escala';
+    $('accessText').textContent=passo==='pedido'?'Informe seu nome e sua função. Você receberá um código para usar assim que a coordenação aprovar.':
+      passo==='espera'?'A coordenação recebeu seu pedido. Guarde o código abaixo para entrar após a aprovação.':
+      valido?'Use o código pessoal que você guardou. Se o pedido estiver pendente, aguarde a aprovação.':
+      'Para pedir acesso, abra o link completo enviado no grupo. Se já tem o código, entre por aqui.';
+    $('invite').value='';status.className='';status.textContent='';
+  }
+  for(const [valor,b] of botoes)b.onclick=()=>{if(!enviando)escolher(valor);};
+  alternar.onclick=()=>{
+    if(!enviando&&!busy&&!user&&tela!=='espera')abrir(tela==='pedido'?'entrar':'pedido');
+  };
+  $('joinSend').onclick=async()=>{
+    if(tela!=='pedido'||enviando||busy||user||!valido)return;
+    const valor=nome.value.normalize('NFC').trim().replace(/\s+/g,' ').replace(/’/g,"'");
+    if(!/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .'-]{1,59}$/.test(valor)||/vaga aberta|^(constructor|prototype|tostring|hasownproperty)$/i.test(valor)){
+      status.textContent='Confira o nome e o sobrenome. Use apenas letras, espaços, ponto, apóstrofo ou hífen.';nome.focus();return;
+    }
+    if(!tipo){status.textContent='Escolha Acólito ou Coroinha.';return;}
+    const desativar=v=>{
+      enviando=nome.disabled=alternar.disabled=$('joinSend').disabled=v;
+      for(const [,b] of botoes)b.disabled=v;
+      $('joinSend').textContent=v?'Enviando pedido…':'Pedir acesso';
+    };
+    desativar(true);status.textContent='';
+    try{
+      const pedido=await db.pedir(grupo,valor,tipo);
+      if(user||tela!=='pedido')return;
+      nome.value='';escolher('');
+      codigo.value=pedido.codigo;$('joinRef').textContent=pedido.ref;
+      abrir('espera');copiar.focus();
+    }catch(err){status.textContent=err.message;}
+    finally{desativar(false);}
+  };
+  function revelar(sim){
+    codigo.type=sim?'text':'password';
+    mostrar.textContent=sim?'Ocultar':'Mostrar';
+    if(sim)codigo.select?.();
+  }
+  mostrar.onclick=()=>{if(tela==='espera'&&!user)revelar(codigo.type==='password');};
+  copiar.onclick=async()=>{
+    if(tela!=='espera'||!codigo.value||user)return;
+    try{
+      await navigator.clipboard.writeText(codigo.value);
+      if(tela==='espera')salvo.textContent='Código copiado. Guarde em um lugar privado.';
+    }catch{
+      if(tela!=='espera')return;
+      revelar(true);salvo.textContent='Selecione o código e use a opção Copiar do aparelho.';
+    }
+  };
+  verificar.onclick=async()=>{
+    if(!codigo.value||user||busy||tela!=='espera')return;
+    verificar.disabled=true;
+    try{await sync('entrar',()=>db.entrar(codigo.value));}
+    finally{verificar.disabled=false;}
+  };
+  concluirPedido=()=>{
+    nome.value=codigo.value=salvo.textContent=$('joinRef').textContent='';
+    revelar(false);escolher('');abrir('entrar');concluirPedido=null;
+  };
+  abrir(valido?'pedido':'entrar');
 }
 function change(remove,add,msg,undoable=true){
   if(!user)return chooseName();
@@ -712,6 +800,7 @@ document.addEventListener('visibilitychange',refresh);
 setInterval(refresh,shared?15000:60000);
 if(shared){
   updateShared();
+  if(acessoGrupo)prepararPedido();
   $('login').onclick=login;
   $('logout').onclick=sair;
   $('invite').onkeydown=e=>{if(e.key==='Enter'&&!busy)login();};

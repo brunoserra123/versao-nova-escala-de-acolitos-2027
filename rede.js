@@ -8,7 +8,7 @@
   const retorno=origemValida&&window.location.pathname===caminho+'index.html'&&
     (params.has('code')||params.has('error')||/(?:^#|&)(?:access_token|error|error_code)=/.test(window.location.hash||''));
   const online=retorno||origemValida&&params.get('modo')==='online';
-  const paginaEquipe=params?.get('acesso')==='equipe';
+  const paginaEquipe=['equipe','grupo'].includes(params?.get('acesso'));
   const chavePKCE='escala2027:google:pkce';
   let codigoGoogle='';
   if(retorno){
@@ -51,6 +51,11 @@
         throw erro;
       }
       if(acao==='disponivel')return result.google===true;
+      if(acao==='pedir'){
+        if(result.pedido!==true||typeof result.ref!=='string'||!/^\d{6}$/.test(result.ref)||
+           typeof result.codigo!=='string'||!/^[0-9a-f]{32}$/.test(result.codigo))throw Error('Resposta inválida.');
+        return {codigo:result.codigo,ref:result.ref};
+      }
       if(acao==='sair'){limpar();return;}
       if(!Array.isArray(result.rows)||!Array.isArray(result.nomes)||!result.nomes.includes(result.nome)||
         !result.grade||result.versao==null)throw Error('Resposta inválida.');
@@ -121,8 +126,15 @@
       versao:estado.versao,nomeEsperado:estado.nome}),
     salvar:equipe,
     membros:()=>estado?.membros||[],
+    grupo:()=>estado?.coord===true?estado.grupo||'':'',
+    pedidos:()=>estado?.coord===true?estado.pedidos||[]:[],
+    pedir:(grupo,nome,tipo)=>{
+      if(!online||params?.get('acesso')!=='grupo'||estado||sessao||!/^[a-f0-9]{32}$/.test(grupo))
+        throw Error('Abra o link completo do grupo.');
+      return solicitar('pedir',{grupo,nome,tipo});
+    },
     planilha:(acao,dados)=>{
-      if(!online||!estado?.coord||!['cadastrar','contato','emitir'].includes(acao))throw Error('Acesso da coordenação.');
+      if(!online||!estado?.coord||!['cadastrar','contato','emitir','abrirGrupo','pausarGrupo','aprovarPedido','recusarPedido'].includes(acao))throw Error('Acesso da coordenação.');
       return solicitar(acao,{...dados,versao:estado.versao,nomeEsperado:estado.nome});
     },
     gerir:(acao,nome,tipo)=>solicitar(acao,{nome,...(acao==='convidar'?{tipo}:{}),versao:estado.versao,nomeEsperado:estado.nome})

@@ -433,3 +433,61 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
  .roster-grid tbody tr{padding:11px;gap:3px 6px}
  .roster-grid .r-whats{gap:3px!important;font-size:.81rem}
 }
+
+/* Área da coordenação para compartilhar o link e analisar pedidos */
+.group-entry,.group-head,.group-request,.group-decide,.group-actions{display:flex;align-items:center;gap:10px}
+.group-entry{justify-content:space-between;padding:5px 8px 5px 12px;margin-bottom:12px;border-radius:13px;background:var(--mint);color:var(--green)}
+.group-entry button{font-size:.94rem;padding-inline:6px}
+.group-entry .group-count{flex-direction:row-reverse;background:#fff;border:1px solid #c4dcd0;padding-inline:12px}
+.group-entry .has-requests{background:var(--green);color:white;border-color:transparent}
+.group-entry .ico,.group-actions .ico,.group-head .ico,.group-decide .ico{width:18px;height:18px}
+.roster-requests #sheetBody{padding-top:6px}
+.roster-requests #sheetBody>.quiet{padding:0;min-height:40px;font-size:.9rem}
+.roster-requests #sheetBody>.quiet:before{content:'‹';font-size:1.4rem}
+.roster-requests #sheetBody>.roster-status{margin:4px 0 12px}
+.group-share{background:var(--paper);padding:16px;border-radius:14px;border:1px solid var(--line)}
+.group-queue+.group-share,.group-share+.group-queue{margin-top:20px}
+.group-head{justify-content:space-between;margin-bottom:10px}
+#sheetBody .group-share h3,#sheetBody .group-head h3{margin:0;font-size:1.08rem;color:var(--green)}
+.group-head .outline,.group-actions button,.group-decide button{width:auto;min-height:44px}
+.group-actions{margin-top:14px;flex-wrap:wrap}
+.group-actions .r-whats{padding-inline:16px}
+.group-actions .roster-link{margin-left:auto}
+.group-request{padding:14px 0;border-top:1px solid var(--line);justify-content:space-between}
+.group-person{display:grid;gap:4px;overflow-wrap:anywhere}
+.group-person span,.group-person small{font-size:.88rem;line-height:1.4;color:var(--muted)}
+.group-person .group-conflict{color:#914031}
+.group-decide .outline{color:#914031;margin-top:0}
+@media(min-width:781px){#sheet.roster-requests{width:min(740px,96vw)}}
+@media(max-width:600px){
+ .group-entry{padding:4px 6px;gap:4px}
+ .group-entry button,.group-entry .group-count{font-size:.85rem;padding-inline:7px}
+ .group-head .outline,.group-actions button,.group-decide button{font-size:.85rem;padding-inline:9px}
+ .group-actions,.group-decide{gap:7px}
+ .group-share{padding:13px}
+ .group-actions button:not(.roster-link),.group-decide button{flex:1}
+ .group-actions .roster-link{flex-basis:100%}
+ .group-request{align-items:stretch;flex-direction:column;gap:12px}
+}
+@media(max-width:360px){
+ .group-entry .group-count .ico{display:none}
+ .group-actions{flex-direction:column;align-items:stretch}
+ .group-actions .roster-link{margin:0}
+}
+
+/* Pedido pelo link do grupo */
+#requestBadge{position:absolute;top:3px;right:-6px;min-width:21px;padding:1px 6px;background:#983b25;color:white;border-radius:14px;font-size:.76rem;line-height:1.5;text-align:center}
+#joinAsk .type-picker{margin-top:5px}
+#joinAsk .fieldlabel{margin-top:14px}
+#access .join-help{font-size:.88rem;line-height:1.5;margin-top:14px;color:var(--muted)}
+#access #joinSwitch{display:flex;width:100%;justify-content:center;align-items:center;margin-top:14px;border-top:1px solid var(--line);border-radius:0;padding-top:16px}
+.join-ticket{padding:16px;border:1px solid #cedeD6;border-radius:14px;background:var(--paper);margin-top:16px}
+.join-heading,.join-actions{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.join-heading{font-size:.9rem;color:var(--green);margin-bottom:12px}
+#joinRef{font-variant-numeric:tabular-nums}
+.join-actions{margin-top:8px}
+.join-actions .outline{width:auto;flex:1}
+#joinCode{font:1rem ui-monospace,Consolas,monospace}
+#joinSaved:not(:empty){margin-top:10px;color:var(--accent);font-size:.9rem;line-height:1.45}
+@media(max-width:780px){#requestBadge{left:calc(50% + 6px);right:auto;top:4px}}
+@media(max-width:420px){#access:has(#joinWait:not([hidden])){padding:16px}.join-ticket{padding:12px}.join-actions button{padding-inline:8px}}

@@ -60,7 +60,7 @@ window.abrirPlanilhaEquipe=function(ctx){
     const m=membro(nome);
     if(m?.ativo&&valor)gerados.set(nome,{valor,edicao:m.edicao});
   }
-  async function salvar(fn,feito,mensagem){
+  async function salvar(fn,feito,mensagem,destino=lista){
     if(!ativa()||espera)return;
     espera=true;
     abrir('Planilha da equipe');
@@ -69,17 +69,114 @@ window.abrirPlanilhaEquipe=function(ctx){
       const retorno=await operar(fn);
       if(!ativa())return;
       if(feito)feito(retorno);
-      lista(mensagem);
+      destino(mensagem);
     }catch(err){
       if(!ativa())return;
       abrir('Confira a planilha');
-      body.append(paragrafo(err.message),botao('Atualizar planilha',atualizar,'cta'),voltar());
+      body.append(paragrafo(err.message),botao('Atualizar planilha',()=>atualizar(destino),'cta'),voltar());
     }finally{espera=false;}
   }
-  function atualizar(){
+  function atualizar(destino=lista){
     return salvar(()=>db.atualizar(),()=>{
       for(const nome of gerados.keys())if(!codigo(membro(nome)))gerados.delete(nome);
-    },'Planilha atualizada.');
+    },'Planilha atualizada.',destino);
+  }
+  // O link permite solicitar acesso. A aprovação usa o código que a pessoa já guardou.
+  const temGrupo=()=>typeof db.grupo==='function'&&typeof db.pedidos==='function';
+  const linkGrupo=()=>{
+    const chave=db.grupo();
+    return /^[a-f0-9]{32}$/.test(chave)?'https://brunoserra123.github.io/versao-nova-escala-de-acolitos-2027/?modo=online&acesso=grupo#'+chave:'';
+  };
+  const pedidosPrimeiro=mensagem=>grupo(mensagem,true);
+  function atalhosGrupo(){
+    const atalhos=el('div','group-entry'),total=db.pedidos().length;
+    const abrirGrupo=pedidos=>{posicao=modal.scrollTop;grupo('',pedidos);};
+    atalhos.append(botao('Link do grupo',()=>abrirGrupo(false),'group-link','people'),
+      botao('Pedidos ('+total+')',()=>abrirGrupo(true),total?'group-count has-requests':'group-count','right'));
+    return atalhos;
+  }
+  function grupo(mensagem='',priorizarPedidos=false){
+    abrir('Link e pedidos',true);
+    modal.className='roster-wide roster-requests';
+    const link=linkGrupo(),pedidos=db.pedidos();
+    const status=el('p','roster-status',mensagem);status.setAttribute('role','status');
+    const compartilhar=el('section','group-share'),fila=el('section','group-queue');
+    const acoes=el('div','group-actions');
+    compartilhar.append(el('h3','','Link do grupo'));
+    if(!link){
+      compartilhar.append(el('p','muted','Compartilhe um só link com a equipe. Cada pessoa pede acesso e guarda o próprio código. Você decide quem pode entrar.'));
+      acoes.append(botao('Criar link do grupo',()=>salvar(()=>db.planilha('abrirGrupo',{}),null,
+        'Link criado. Copie ou escolha o grupo no WhatsApp.',grupo),'cta','plus'));
+    }else{
+      compartilhar.append(el('p','muted','Quem receber o link poderá pedir acesso. Só entra na escala quem você aprovar.'));
+      const versao=tela;
+      acoes.append(botao('Copiar link do grupo',async()=>{
+        if(link!==linkGrupo())return;
+        try{
+          await navigator.clipboard.writeText(link);
+          status.textContent='Link copiado. Cole no grupo da equipe.';
+        }catch{
+          if(!ativa()||tela!==versao||link!==linkGrupo())return;
+          abrir('Copiar link do grupo');
+          const txt=campo('textarea','groupCopy','Selecione e copie o link',link);
+          txt.readOnly=true;txt.rows=4;
+          body.append(botao('Voltar',()=>grupo(),'quiet full'));
+          txt.focus();txt.select?.();
+        }
+      },'outline'),
+      botao('WhatsApp',()=>{
+        if(link!==linkGrupo())return;
+        const texto=['Escala de Acólitos e Coroinhas 2027','',
+          'Abra o link, informe seu nome e escolha sua função. Guarde seu código pessoal e aguarde a aprovação da coordenação. Depois, entre com o seu código. Não compartilhe o código no grupo.','',link].join('\n');
+        try{
+          window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank','noopener,noreferrer');
+          status.textContent='Escolha o grupo e confirme o envio no WhatsApp. Se ele não abrir, use “Copiar link do grupo”.';
+        }catch{status.textContent='Copie o link e cole no grupo da equipe.';}
+      },'r-whats','chat'),
+      botao('Pausar link',()=>{
+        abrir('Pausar link do grupo?');
+        body.append(paragrafo('Este link deixará de aceitar pedidos e não poderá ser reativado. Os pedidos atuais e os acessos já aprovados continuam válidos. Você poderá criar outro link.'),
+          botao('Confirmar pausa',()=>salvar(()=>db.planilha('pausarGrupo',{}),null,'Link pausado. Os pedidos atuais foram mantidos.',grupo),'cta destructive'),
+          botao('Cancelar',()=>grupo(),'quiet full'));
+      },'roster-link'));
+    }
+    compartilhar.append(acoes);
+    const topo=el('div','group-head');
+    topo.append(el('h3','','Pedidos ('+pedidos.length+')'),botao('Atualizar',()=>atualizar(pedidosPrimeiro),'outline','repeat'));
+    fila.append(topo);
+    if(!pedidos.length)fila.append(el('p','team-empty','Nenhum pedido pendente. Toque em Atualizar para ver os novos pedidos.'));
+    else{
+      fila.append(el('p','roster-tip','Os pedidos expiram em 7 dias. Em caso de dúvida, confira pessoalmente o número do pedido com a pessoa. Nunca peça o código de acesso.'));
+      const cadastrados=new Map(db.membros().map(m=>[m.nome.toLowerCase(),m]));
+      for(const p of pedidos){
+        const nome=p.nome.toLowerCase(),cadastro=cadastrados.get(nome);
+        const conflito=nome===db.nome.toLowerCase()||(cadastro&&!cadastro.pendente);
+        const cartao=el('article','group-request'),dados=el('div','group-person'),acoesPedido=el('div','group-decide');
+        dados.append(el('strong','',p.nome),el('span','',tipoEquipe(p.tipo)+' · '+ultima(p.criado)+' · Pedido nº '+p.ref));
+        if(conflito)dados.append(el('small','group-conflict','Nome já cadastrado. Este pedido não pode substituir um acesso existente.'));
+        else{
+          if(cadastro)dados.append(el('small','','Cadastro pendente. Será mantida a função de '+tipoEquipe(cadastro.tipo)+'.'));
+          acoesPedido.append(botao('Aprovar',()=>confirmarPedido(p,true,cadastro),'cta','check'));
+        }
+        acoesPedido.append(botao('Recusar',()=>confirmarPedido(p,false),'outline'));
+        cartao.append(dados,acoesPedido);fila.append(cartao);
+      }
+    }
+    body.append(voltar(),status,...(priorizarPedidos?[fila,compartilhar]:[compartilhar,fila]));
+  }
+  function confirmarPedido(p,aprovar,cadastro){
+    abrir(aprovar?'Aprovar pedido?':'Recusar pedido?');
+    body.append(el('h3','participant-name',p.nome),el('p','roster-tip',tipoEquipe(p.tipo)+' · Pedido nº '+p.ref));
+    if(aprovar&&cadastro)body.append(paragrafo('O pedido será vinculado ao cadastro pendente de '+cadastro.nome+'. A função de '+tipoEquipe(cadastro.tipo)+' será mantida.'));
+    body.append(paragrafo(aprovar?'A pessoa poderá entrar com o código que já guardou. Você não precisa enviar uma mensagem.':
+      'Este pedido será removido e o código não dará acesso à escala. Os cadastros existentes serão mantidos.'),
+      botao(aprovar?'Confirmar aprovação':'Confirmar recusa',()=>salvar(
+        ()=>db.planilha(aprovar?'aprovarPedido':'recusarPedido',{id:p.id}),()=>{
+          if(aprovar){termo='';filtro='Todos';posicao=0;}
+        },
+        aprovar?'Acesso liberado para '+p.nome+'.':'Pedido de '+p.nome+' recusado.',pedidosPrimeiro),
+        aprovar?'cta':'cta destructive'),
+      botao('Cancelar',()=>pedidosPrimeiro(),'quiet full'));
   }
   function cadastrar(pessoas){
     return salvar(()=>db.planilha('cadastrar',{pessoas}),()=>{
@@ -209,6 +306,7 @@ window.abrirPlanilhaEquipe=function(ctx){
       'Envie os códigos antes de fechar a planilha. Depois, você precisará renová-los para enviar de novo. O endereço do WhatsApp pode ficar no histórico.':
       'Só a coordenação vê esta planilha. Sem número salvo, escolha a conversa no WhatsApp.');
     const pend=el('div','roster-pending');
+    if(temGrupo())body.append(atalhosGrupo());
     body.append(topo,ferramentas,pend,status,ajuda);
     const {tabela,tbody}=grade(['Nome','Função','WhatsApp','Acesso','Código','Envio'],'Participantes da escala');
     const vazio=el('div','roster-empty');
