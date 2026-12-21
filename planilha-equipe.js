@@ -348,7 +348,7 @@ window.abrirPlanilhaEquipe=function(ctx){
     const bloquear=acao==='bloquear';
     abrir(bloquear?'Bloquear acesso?':m.ativo?'Renovar código?':'Reativar acesso?');
     body.append(el('h3','participant-name',m.nome),
-      paragrafo(bloquear?'O código e as sessões serão cancelados. As inscrições serão mantidas.':
+      paragrafo(bloquear?(m.acessoGoogle?'O acesso pelo Google e as sessões serão cancelados. As inscrições serão mantidas.':'O código e as sessões serão cancelados. As inscrições serão mantidas.'): 
       m.ativo?'O código anterior deixará de funcionar e as sessões abertas serão encerradas. Se quiser apenas reenviar o código atual, volte e toque em Ver código.':
       'Um novo código vai liberar o acesso desta pessoa à escala.'),
       botao(bloquear?'Bloquear acesso':'Gerar novo código',()=>salvar(()=>db.gerir(acao,m.nome),valor=>{
@@ -421,6 +421,7 @@ window.abrirPlanilhaEquipe=function(ctx){
         if(temPedido)cod.append(acao('Ver pedido',()=>pedidosPrimeiro(),'outline'));
         else if(m.pendente)cod.append(acao('Gerar código',()=>emitir([m.nome]),'outline'));
         else if(!m.ativo)cod.append(acao('Reativar',()=>alterar(m,'renovar'),'outline'));
+        else if(m.acessoGoogle)cod.append(el('strong','','Conta Google'));
         else{
           cod.className='r-code r-code-active';
           envio.className='r-send r-send-active';
@@ -441,7 +442,15 @@ window.abrirPlanilhaEquipe=function(ctx){
             }
           },'roster-link'));
         }
-        if(m.ativo){
+        if(m.ativo&&m.acessoGoogle){
+          const link='https://brunoserra123.github.io/versao-nova-escala-de-acolitos-2027/?modo=online';
+          const mensagem='Escala 2027 · Coordenação\n'+link+'\nToque em Entrar com Google e escolha a conta autorizada.';
+          envio.append(acao('WhatsApp',()=>{
+            const destino=/^[1-9][0-9]{7,14}$/.test(m.telefone||'')?m.telefone:'';
+            window.open('https://wa.me/'+destino+'?text='+encodeURIComponent(mensagem),'_blank','noopener,noreferrer');
+            status.textContent='Confira a conversa antes de enviar o link da escala.';
+          },'r-whats','chat'),acao('Bloquear',()=>alterar(m,'bloquear'),'roster-link block-link'));
+        }else if(m.ativo){
           const retorno=el('small','');retorno.hidden=true;
           const whats=acao('WhatsApp',()=>{
             const atual=membro(m.nome),valor=codigo(atual);

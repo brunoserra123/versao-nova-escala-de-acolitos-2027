@@ -651,3 +651,11 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 .coord-grant small,.grant-note,.coord-access p{display:block;color:var(--muted);font-size:.88rem;line-height:1.48;margin:5px 0 0}
 .grant-note,.coord-access button{margin-top:12px}
 .coord-access{background:#f1f8f4}
+.coord-method{margin:14px 0;min-width:0;color:var(--green);overflow-wrap:anywhere}
+.coord-method .type-picker{margin-top:7px}
+.coord-method .fieldlabel{margin:13px 0 6px;color:var(--ink)}
+.coord-method .field{min-width:0;color:var(--ink)}
+.coord-method .field[aria-invalid=true]{border-color:#aa4337}
+.coord-error{font-size:.875rem;color:#963328;margin-top:6px}
+.coord-error:empty{display:none}
+.coord-email-private{margin:8px 0 14px;padding:12px;border-radius:10px;background:var(--mint);color:var(--green);font-weight:600;overflow-wrap:anywhere}

@@ -1,16 +1,16 @@
 'use strict';
 
 // Apenas recursos públicos da prévia estática. Ao trocar os arquivos, altere a versão.
-const VERSAO = 'v202721';
+const VERSAO = 'v202722';
 const raiz = new URL('./', self.location.href);
 const prefixo = 'escala-altar-previa:' + encodeURIComponent(raiz.pathname) + ':';
 const cacheDaPrevia = prefixo + VERSAO;
-const config = new URL('config-escala.js?v=202721', raiz).href;
+const config = new URL('config-escala.js?v=202722', raiz).href;
 const arquivos = [
   'index.html', 'manifest.json', 'marca.svg', 'igreja.webp', 'icon-192.png', 'icon-512.png',
-  'escala.css?v=202721', 'coordenacao.css?v=202721', config, 'dados.js?v=202721', 'agenda.js?v=202721',
-  'rede.js?v=202721', 'coordenacao.js?v=202721', 'importar-equipe.js?v=202721',
-  'planilha-equipe.js?v=202721','escala-planilha.js?v=202721'
+  'escala.css?v=202722', 'coordenacao.css?v=202722', config, 'dados.js?v=202722', 'agenda.js?v=202722',
+  'rede.js?v=202722', 'coordenacao.js?v=202722', 'importar-equipe.js?v=202722',
+  'planilha-equipe.js?v=202722','escala-planilha.js?v=202722'
 ].map(nome => new URL(nome, raiz).href);
 const inicio = new URL('index.html', raiz).href;
 let bloqueado = raiz.protocol !== 'https:' || raiz.href !== self.registration.scope;

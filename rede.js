@@ -54,7 +54,7 @@
     const anterior=estado,identidade=sessao;
     const porGoogle=acao==='google'||acao==='disponivel';
     const exclusao=['solicitar','consultar','validar','excluir','cancelar'].includes(acao);
-    if(exclusao&&(!online||paginaEquipe||(acao==='validar'?!retornoEmail||!!estado:!googleConfirmado||!estado?.coord||!sessao)))
+    if(exclusao&&(!online||paginaEquipe||(acao==='validar'?!retornoEmail||!!estado:!titularGoogle()||!sessao)))
       throw Error('Acesso exclusivo do coordenador pelo Google.');
     if(porGoogle&&(!online||paginaEquipe))throw Error('Use o código da equipe.');
     if(online&&!sessao&&acao==='estado')return;
@@ -145,15 +145,19 @@
         !result.grade||result.versao==null)throw Error('Resposta inválida.');
       const {sessao:nova,codigo,codigos,...dados}=result;
       if(online&&(acao==='entrar'||acao==='google')){
-        if(acao==='google'&&(result.coord!==true||result.titular===false||result.coordenador===true))throw Error('Acesso restrito.');
+        const delegado=result.titular===false&&result.coordenador===true;
+        if(acao==='google'&&(result.coord!==true||(!delegado&&(result.titular!==true||result.coordenador===true))))throw Error('Acesso restrito.');
         if(!/^[a-f0-9]{64}$/.test(nova))throw Error('Sessão inválida.');
-        sessao=nova;googleConfirmado=acao==='google';
+        sessao=nova;googleConfirmado=acao==='google'&&!delegado;
       }
       if(acao==='delegar'||(acao==='convidar'&&body.coordenador===true)){
         const alterado=dados.membros?.find(m=>m.nome===body.nome);
+        const porConta=!!body.emailGoogle;
+        const precisaCodigo=!porConta&&(body.coordenador||estado.membros?.some(m=>m.nome===body.nome&&m.acessoGoogle));
         if(anterior!==estado||identidade!==sessao||!titularGoogle()||!dados.coord||dados.titular===false||dados.coordenador===true||
            dados.nome!==estado.nome||alterado?.coordenador!==body.coordenador||!alterado.ativo||
-           (body.coordenador&&!/^[a-f0-9]{32}$/.test(codigo||'')))throw Error('Confira a permissão após atualizar a escala.');
+           !!alterado.acessoGoogle!==porConta||(porConta&&codigo!=null)||
+           (precisaCodigo&&!/^[a-f0-9]{32}$/.test(codigo||'')))throw Error('Confira a permissão após atualizar a escala.');
       }
       estado=dados;
       if(acao==='emitir'){
@@ -259,7 +263,7 @@
     },
     verCodigo:(nome,edicao)=>{
       if(!online||!estado?.coord||!sessao)throw Error('Acesso da coordenação.');
-      if(!Number.isSafeInteger(edicao)||!estado.membros?.some(m=>m.ativo&&!m.pendente&&m.nome===nome&&m.edicao===edicao))
+      if(!Number.isSafeInteger(edicao)||!estado.membros?.some(m=>m.ativo&&!m.pendente&&!m.acessoGoogle&&m.nome===nome&&m.edicao===edicao))
         throw Error('Atualize a planilha antes de consultar o código.');
       return solicitar('verCodigo',{nome,edicao,nomeEsperado:estado.nome});
     },
@@ -267,7 +271,7 @@
       if(!online||!estado?.coord||!['cadastrar','contato','emitir','abrirGrupo','pausarGrupo','aprovarPedido','recusarPedido'].includes(acao))throw Error('Acesso da coordenação.');
       return solicitar(acao,{...dados,versao:estado.versao,nomeEsperado:estado.nome});
     },
-    gerir:(acao,nome,tipo,coordenador=false,edicao)=>{
+    gerir:(acao,nome,tipo,coordenador=false,edicao,emailGoogle)=>{
       if(!online||!estado?.coord||!sessao||!['convidar','renovar','bloquear','delegar'].includes(acao))
         throw Error('Acesso da coordenação.');
       if((coordenador||acao==='delegar'||estado.membros?.some(m=>m.nome===nome&&m.coordenador))&&!titularGoogle())
@@ -275,6 +279,15 @@
       if(acao==='delegar'&&(!Number.isSafeInteger(edicao)||!estado.membros?.some(m=>m.nome===nome&&m.ativo&&!m.pendente&&m.edicao===edicao)))
         throw Error('Atualize a equipe antes de alterar a permissão.');
       const dados=acao==='convidar'?{tipo,...(coordenador?{coordenador:true}:{})}:acao==='delegar'?{coordenador,edicao}:{};
+      if(acao==='renovar'&&estado.membros?.some(m=>m.nome===nome&&m.acessoGoogle))
+        throw Error('Acesso pelo Google. Use Alterar acesso para mudar para código.');
+      if(emailGoogle!==undefined){
+        if(!titularGoogle()||!coordenador||!['delegar','convidar'].includes(acao)||typeof emailGoogle!=='string')
+          throw Error('Só o titular pode cadastrar a conta Google de um coordenador.');
+        const email=emailGoogle.trim().toLowerCase();
+        if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Confira o e-mail da conta Google.');
+        dados.emailGoogle=email;
+      }
       return solicitar(acao,{nome,...dados,versao:estado.versao,nomeEsperado:estado.nome});
     }
   });

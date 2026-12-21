@@ -888,6 +888,54 @@ function planilhaEquipe(inicio){
   });
 }
 const permissoesCoord='Pode organizar a escala, definir limites, consultar o histórico, aprovar pedidos e gerenciar códigos dos participantes.';
+function formaDeAcesso(aoMudar,enviar,googleInicial=false){
+  const bloco=el('div','coord-method'),opcoes=el('div','type-picker'),detalhe=el('div');
+  const codigo=button('Código',()=>selecionar(false)),google=button('Google',()=>selecionar(true));
+  opcoes.setAttribute('role','group');opcoes.setAttribute('aria-label','Forma de acesso do coordenador');
+  opcoes.append(codigo,google);
+  bloco.append(el('strong','','Como o coordenador vai entrar?'),opcoes,detalhe);
+  const rotulo=el('label','fieldlabel','E-mail da conta Google'),email=el('input','field'),aviso=el('p','coord-error');
+  rotulo.htmlFor=email.id='coordenadorEmail';
+  email.type='email';email.autocomplete='off';email.autocapitalize='none';email.spellcheck=false;
+  email.placeholder='nome@exemplo.com';email.maxLength=254;email.required=true;
+  aviso.id='coordenadorEmailErro';aviso.setAttribute('role','alert');email.setAttribute('aria-describedby',aviso.id);
+  email.oninput=()=>{aviso.textContent='';email.removeAttribute('aria-invalid');};
+  email.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)enviar();};
+  let peloGoogle;
+  function selecionar(valor){
+    if(peloGoogle===valor)return;
+    peloGoogle=valor;
+    codigo.setAttribute('aria-pressed',String(!valor));google.setAttribute('aria-pressed',String(valor));
+    if(valor)detalhe.replaceChildren(rotulo,email,aviso);
+    else{email.value='';email.oninput();detalhe.replaceChildren();}
+    aoMudar(valor);
+  }
+  selecionar(googleInicial);
+  return {bloco,get google(){return peloGoogle;},lerEmail(){
+    const valor=email.value.trim().toLowerCase();
+    if(valor.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)||email.validity?.valid===false){
+      aviso.textContent='Confira o e-mail da conta Google.';
+      email.setAttribute('aria-invalid','true');email.focus();return '';
+    }
+    return valor;
+  }};
+}
+function revisarGoogle(seletor,nome,tipo,membro){
+  if(!db.googleConfirmado)return;
+  const email=seletor.lerEmail();
+  if(!email)return;
+  const anteriores=Array.from(body.children),titulo=$('dialogTitle').textContent;
+  dialog('Confirmar conta Google?');
+  body.append(el('h3','participant-name',nome),el('p','coord-email-private',email),
+    el('p','explain',permissoesCoord),
+    el('p','delete-warning','Confira o e-mail. Só essa conta Google poderá entrar como '+nome+'.'+
+      (membro?' O acesso anterior será cancelado e as sessões serão encerradas.':'')),
+    button('Confirmar acesso Google',()=>manageInvitation(membro?'delegar':'convidar',nome,tipo,true,membro?.edicao,email),'cta'),
+    button('Voltar',()=>{dialog(titulo);body.append(...anteriores);$('coordenadorEmail')?.focus();},'outline'));
+}
+modal.addEventListener('close',()=>{
+  if(!modal.open&&body.querySelector?.('#coordenadorEmail,.coord-email-private'))body.replaceChildren();
+});
 function convites(){
   if(!online||!user||!db.coord)return;
   if(busy)return notify('Aguarde a atualização da escala.');
@@ -922,7 +970,7 @@ function convites(){
       return 'Informe um nome de 2 a 60 caracteres, começando por uma letra. Não use números nem “vaga aberta”.';
     if(db.pedidos?.().some(p=>mesmo(p.nome)))return 'Já existe um pedido com este nome. Confira a aba Pedidos na planilha.';
     if(membros.some(m=>mesmo(m.nome)))
-      return 'Esse nome já está na equipe. Selecione a pessoa abaixo para renovar o código ou acrescente outro sobrenome.';
+      return 'Esse nome já está na equipe. Selecione a pessoa abaixo para gerenciar o acesso ou acrescente outro sobrenome.';
     if(people.some(mesmo))return 'Nome já cadastrado. Acrescente outro sobrenome para diferenciar.';
     return '';
   }
@@ -937,11 +985,13 @@ function convites(){
     nota.textContent=erroNome(valor);
     if(nota.textContent){nome.setAttribute('aria-invalid','true');nome.focus();return;}
     if(coordenador.checked&&db.googleConfirmado){
+      if(seletor?.google)return revisarGoogle(seletor,valor,tipo);
+      const anteriores=Array.from(body.children);
       dialog('Dar acesso à coordenação?');
       body.append(el('h3','participant-name',valor),el('p','explain',permissoesCoord),
         el('p','delete-warning','Quem tiver o código terá essas permissões. Envie apenas em conversa privada. Só o titular pode nomear coordenadores ou excluir cadastros.'),
         button('Gerar código de coordenador',()=>manageInvitation('convidar',valor,tipo,true),'cta'),
-        button('Cancelar',()=>{convites();const campo=$('participantName');if(campo){campo.value=valor;campo.oninput();if(tipo==='coroinha')document.querySelector('.code-new .type-picker button:last-child')?.click();}},'outline'));
+        button('Cancelar',()=>{dialog(tituloGerador);body.append(...anteriores);nome.focus();},'outline'));
       return;
     }
     return manageInvitation('convidar',valor,tipo);
@@ -950,13 +1000,21 @@ function convites(){
   const coordenador=el('input');coordenador.id='novoCoordenador';coordenador.type='checkbox';
   coordenador.checked=false;coordenador.autocomplete='off';
   const gerar=button('',criar,'cta invite-action');
-  gerar.append(icon('plus'),el('span','','Gerar código'));
+  const legenda=el('span','','Gerar código');
+  gerar.append(icon('plus'),legenda);
+  let seletor;
   novo.append(label,nome,nota,tipos);
   if(db.googleConfirmado){
     const opcao=el('label','coord-grant'),texto=el('span');
     coordenador.setAttribute('aria-label','Coordenador');
     texto.append(el('strong','','Coordenador'),el('small','',permissoesCoord));
-    opcao.append(coordenador,texto);novo.append(opcao);
+    const area=el('div');
+    coordenador.onchange=()=>{
+      seletor=coordenador.checked?formaDeAcesso(google=>{legenda.textContent=google?'Revisar acesso':'Gerar código';},criar):null;
+      if(seletor)area.replaceChildren(seletor.bloco);
+      else{area.replaceChildren();legenda.textContent='Gerar código';}
+    };
+    opcao.append(coordenador,texto);novo.append(opcao,area);
   }else if(!db.coordenador){
     novo.append(el('p','muted grant-note','Para nomear coordenadores, entre com a conta Google do titular.'));
   }
@@ -964,9 +1022,11 @@ function convites(){
   const titulo=el('h3','date-title team-count','Participantes');
   titulo.append(el('span','',membros.length));
   body.append(button('Planilha da equipe',planilhaEquipe,'outline roster-shortcut'),
-    el('p','explain','Cadastre o nome como deve aparecer na escala. A pessoa entra só com o código, sem precisar de e-mail.'),novo,titulo);
+    el('p','explain',db.googleConfirmado?
+      'Participantes entram com código. Para escolher Google ou código, marque Coordenador.':
+      'Cadastre o nome como deve aparecer na escala. A pessoa entra só com o código, sem precisar de e-mail.'),novo,titulo);
   if(!membros.length){
-    body.append(el('p','muted team-empty','Quando você gerar o primeiro código, o nome aparecerá aqui.'));
+    body.append(el('p','muted team-empty','O primeiro cadastro aparecerá aqui.'));
     return;
   }
   const busca=el('input','field'),lupa=el('div','team-search'),lista=el('div','team-results');
@@ -979,7 +1039,8 @@ function convites(){
     for(const membro of membros.filter(m=>clean(m.nome+' '+tipoEquipe(m.tipo)+(m.coordenador?' coordenador':'')).includes(termo))){
       const item=button('',membro.pendente?planilhaEquipe:()=>editInvitation(membro),'menu-row participant');
       const pessoa=el('span','participant-summary');
-      pessoa.append(el('span','',membro.nome),el('span','participant-type',tipoEquipe(membro.tipo)+(membro.coordenador?' · Coordenador':'')));
+      pessoa.append(el('span','',membro.nome),el('span','participant-type',tipoEquipe(membro.tipo)+
+        (membro.coordenador?' · Coordenador · '+(membro.acessoGoogle?'Google':'Código'):'')));
       item.append(pessoa,el('small',membro.pendente?'access-pending':membro.ativo?'access-active':'access-blocked',membro.pendente?'Pendente':membro.ativo?'Ativo':'Bloqueado'),icon('right'));
       lista.append(item);
     }
@@ -1093,6 +1154,27 @@ function excluirParticipante(m,voltar){
     return executar(()=>db.cancelarExclusao(pedido),sair);
   }
 }
+function escolherAcesso(membro){
+  if(!db.googleConfirmado)return;
+  const {nome,tipo,edicao,coordenador,acessoGoogle}=membro;
+  dialog(coordenador?'Alterar acesso':'Tornar coordenador?');
+  const aviso=el('p','delete-warning'),confirmar=button('',salvar,'cta');
+  const seletor=formaDeAcesso(google=>{
+    const manterCodigo=coordenador&&!acessoGoogle&&!google;
+    confirmar.disabled=manterCodigo;
+    confirmar.textContent=google?'Revisar acesso':'Confirmar e gerar código';
+    aviso.textContent=manterCodigo?'Este coordenador já usa código. Para renovar, volte e toque em Gerar novo.':
+      google?(acessoGoogle?'Digite o novo e-mail. A conta anterior perderá o acesso.':'O código atual será cancelado. A pessoa entrará somente com o Google.'):
+      (acessoGoogle?'A conta Google perderá o acesso. ':'O código antigo será cancelado. ')+
+      'As sessões serão encerradas. Envie o novo código em conversa privada.';
+  },salvar,!!acessoGoogle);
+  function salvar(){
+    if(seletor.google)return revisarGoogle(seletor,nome,tipo,membro);
+    if(!coordenador||acessoGoogle)return manageInvitation('delegar',nome,tipo,true,edicao);
+  }
+  body.append(el('h3','participant-name',nome),el('p','explain',permissoesCoord),seletor.bloco,aviso,confirmar,
+    button('Cancelar',()=>editInvitation(membro),'outline'));
+}
 function editInvitation(membro,mensagem=''){
   const {nome,ativo,tipo,edicao}=membro;
   dialog('Acesso à escala');
@@ -1131,22 +1213,28 @@ function editInvitation(membro,mensagem=''){
   if(ativo&&db.googleConfirmado){
     const conceder=!membro.coordenador;
     const acesso=el('section','coord-access');
-    acesso.append(el('strong','',conceder?'Acesso de participante':'Acesso de coordenador'),
-      el('p','muted',conceder?'Ao promover, você receberá um novo código para enviar à pessoa.':permissoesCoord),
-      button(conceder?'Tornar coordenador':'Retirar coordenação',()=>{
-        dialog(conceder?'Tornar coordenador?':'Retirar coordenação?');
+    acesso.append(el('strong','',conceder?'Acesso de participante':'Acesso de coordenador · '+(membro.acessoGoogle?'Google':'Código')),
+      el('p','muted',conceder?'Escolha Google ou código ao conceder acesso à coordenação.':permissoesCoord),
+      button(conceder?'Tornar coordenador':'Alterar acesso',()=>escolherAcesso(membro),'outline'));
+    if(!conceder)acesso.append(button('Retirar coordenação',()=>{
+        dialog('Retirar coordenação?');
         body.append(el('h3','participant-name',nome),
-          el('p','explain',conceder?permissoesCoord:'A pessoa poderá continuar na escala como participante, com o mesmo código.'),
-          el('p','delete-warning',conceder?'O código antigo será cancelado e as sessões serão encerradas. Envie o novo código em conversa privada.':'As sessões abertas serão encerradas. As inscrições e o histórico serão mantidos.'),
-          button(conceder?'Confirmar e gerar código':'Retirar permissão',()=>manageInvitation('delegar',nome,tipo,conceder,edicao),'cta'),
+          el('p','explain',membro.acessoGoogle?
+            'O acesso pelo Google será removido. Você receberá um código para a pessoa entrar como participante.':
+            'A pessoa poderá continuar na escala como participante, com o mesmo código.'),
+          el('p','delete-warning','As sessões abertas serão encerradas. As inscrições e o histórico serão mantidos.'),
+          button('Retirar permissão',()=>manageInvitation('delegar',nome,tipo,false,edicao),'cta'),
           button('Cancelar',()=>editInvitation(membro),'outline'));
-      },conceder?'outline':'outline red'));
+      },'outline red'));
     body.append(acesso);
   }
   if(ativo){
-    const acoes=el('div','roster-code-buttons');
-    acoes.append(button('Ver código',consultar,'outline'),button('Gerar novo',renovar,'outline'));
-    body.append(acoes,button('Bloquear acesso',()=>confirmAction('Bloquear acesso?',
+    if(!membro.acessoGoogle){
+      const acoes=el('div','roster-code-buttons');
+      acoes.append(button('Ver código',consultar,'outline'),button('Gerar novo',renovar,'outline'));
+      body.append(acoes);
+    }
+    body.append(button('Bloquear acesso',()=>confirmAction('Bloquear acesso?',
       nome+' perderá o acesso à escala.'+(membro.coordenador?' A permissão de coordenador será retirada.':'')+' As inscrições anteriores ficarão preservadas.',
       'Bloquear',()=>manageInvitation('bloquear',nome)),'outline red'));
   }else body.append(button('Reativar com novo código',renovar,'cta'));
@@ -1160,7 +1248,7 @@ function invitationError(message){
     close();await sync('estado');if(user&&db.coord&&!offline)convites();
   },'cta'));
 }
-async function manageInvitation(acao,nome,tipo,coordenador=false,edicao){
+async function manageInvitation(acao,nome,tipo,coordenador=false,edicao,emailGoogle){
   if((acao==='delegar'||coordenador)&&!db.googleConfirmado)return;
   if(!online||!user||!db.coord||busy)return;
   busy=managing=true;
@@ -1169,8 +1257,9 @@ async function manageInvitation(acao,nome,tipo,coordenador=false,edicao){
   const status=el('p','explain','Atualizando o acesso…');status.setAttribute('role','status');body.append(status);
   let codigo;
   try{
-    codigo=await db.gerir(acao,nome,tipo,coordenador,edicao);
-    if(acao!=='bloquear'&&!(acao==='delegar'&&!coordenador)&&!codigo)throw Error('Não foi possível obter o novo código.');
+    const preservar=acao==='delegar'&&!coordenador&&!db.membros().some(m=>m.nome===nome&&m.acessoGoogle);
+    codigo=await db.gerir(acao,nome,tipo,coordenador,edicao,emailGoogle);
+    if(!emailGoogle&&acao!=='bloquear'&&!preservar&&!codigo)throw Error('Não foi possível obter o novo código.');
   }catch(err){
     managing=false;
     if(err.status===401||!db.nome){
@@ -1186,7 +1275,20 @@ async function manageInvitation(acao,nome,tipo,coordenador=false,edicao){
   }
   offline=false;syncNote('');updateShared();
   if(!user||!db.coord){close();return;}
-  if(acao==='delegar'&&!coordenador){
+  if(emailGoogle){
+    dialog('Acesso Google liberado');
+    const link=enderecoEquipe.split('&')[0],ancora=el('a','group-url',link);
+    ancora.href=link;ancora.target='_blank';ancora.rel='noopener noreferrer';
+    const aviso=el('p','muted');aviso.setAttribute('role','status');
+    body.append(el('h3','participant-name',nome),
+      el('p','explain','Envie este link. A pessoa deve tocar em Entrar com Google e escolher a conta autorizada. Esse acesso dispensa código.'),
+      ancora,button('Copiar link',async()=>{
+        try{await navigator.clipboard.writeText(link);aviso.textContent='Link copiado.';}
+        catch{aviso.textContent='Toque e segure o link para copiá-lo.';}
+      },'cta invite-action'),aviso,button('Voltar à equipe',convites,'quiet full'));
+    return;
+  }
+  if(acao==='delegar'&&!coordenador&&!codigo){
     dialog('Permissão retirada');
     body.append(el('p','explain participant-name',nome+' pode entrar de novo como participante usando o mesmo código.'),
       button('Voltar à equipe',convites,'cta'));
