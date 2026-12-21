@@ -404,7 +404,7 @@ window.abrirPlanilhaEquipe=function(ctx){
       }
       tbody.replaceChildren();
       for(const m of visiveis){
-        const linha=el('tr'),nome=el('th','r-name',m.nome),tipo=el('td','r-type',tipoEquipe(m.tipo));
+        const linha=el('tr'),nome=el('th','r-name',m.nome),tipo=el('td','r-type',tipoEquipe(m.tipo)+(m.coordenador?' · Coordenador':''));
         nome.setAttribute('scope','row');
         const contato=el('td','r-phone'),acesso=el('td','r-access'),cod=el('td','r-code'),envio=el('td','r-send');
         function acao(rotulo,fn,cls,simbolo){

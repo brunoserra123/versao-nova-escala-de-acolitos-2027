@@ -28,6 +28,7 @@
   const base='https://cfkoghqscgbfgfxjduen.supabase.co';
   let estado=null,sessao='',googleConfirmado=false;
   function limpar(){estado=null;sessao='';googleConfirmado=false;}
+  const titularGoogle=()=>googleConfirmado&&estado?.coord===true&&estado?.titular!==false&&estado?.coordenador!==true;
   async function solicitar(acao,body,apenasPedidos=false){
     const anterior=estado,identidade=sessao;
     const porGoogle=acao==='google'||acao==='disponivel';
@@ -112,9 +113,15 @@
         !result.grade||result.versao==null)throw Error('Resposta inválida.');
       const {sessao:nova,codigo,codigos,...dados}=result;
       if(online&&(acao==='entrar'||acao==='google')){
-        if(acao==='google'&&result.coord!==true)throw Error('Acesso restrito.');
+        if(acao==='google'&&(result.coord!==true||result.titular===false||result.coordenador===true))throw Error('Acesso restrito.');
         if(!/^[a-f0-9]{64}$/.test(nova))throw Error('Sessão inválida.');
         sessao=nova;googleConfirmado=acao==='google';
+      }
+      if(acao==='delegar'||(acao==='convidar'&&body.coordenador===true)){
+        const alterado=dados.membros?.find(m=>m.nome===body.nome);
+        if(anterior!==estado||identidade!==sessao||!titularGoogle()||!dados.coord||dados.titular===false||dados.coordenador===true||
+           dados.nome!==estado.nome||alterado?.coordenador!==body.coordenador||!alterado.ativo||
+           (body.coordenador&&!/^[a-f0-9]{32}$/.test(codigo||'')))throw Error('Confira a permissão após atualizar a escala.');
       }
       estado=dados;
       if(acao==='emitir'){
@@ -172,7 +179,8 @@
     ler:()=>estado?.rows||[],grade:()=>estado?.grade||{},nomes:()=>estado?.nomes||[],
     entrar:convite=>solicitar('entrar',{convite}),sair:()=>solicitar('sair',{}),
     retornoGoogle:retorno&&!retornoEmail,entrarGoogle,concluirGoogle,
-    get googleConfirmado(){return googleConfirmado&&estado?.coord===true;},
+    get googleConfirmado(){return titularGoogle();},
+    get coordenador(){return estado?.coordenador===true&&estado?.coord===true;},
     retornoEmail,
     validarEmail:async()=>{
       if(!retornoEmail||!codigoEmail)throw Error('Este link não está disponível.');
@@ -197,7 +205,7 @@
       if(!online||!estado?.coord||!sessao)throw Error('Acesso da coordenação.');
       return solicitar('historico',{nome,nomeEsperado:estado.nome});
     },
-    membros:()=>estado?.membros||[],
+    membros:()=>titularGoogle()?estado.membros||[]:(estado?.membros||[]).filter(m=>!m.coordenador),
     grupo:()=>estado?.coord===true?estado.grupo||'':'',
     pedidos:()=>estado?.coord===true?estado.pedidos||[]:[],
     pedir:(grupo,nome,tipo)=>{
@@ -215,6 +223,15 @@
       if(!online||!estado?.coord||!['cadastrar','contato','emitir','abrirGrupo','pausarGrupo','aprovarPedido','recusarPedido'].includes(acao))throw Error('Acesso da coordenação.');
       return solicitar(acao,{...dados,versao:estado.versao,nomeEsperado:estado.nome});
     },
-    gerir:(acao,nome,tipo)=>solicitar(acao,{nome,...(acao==='convidar'?{tipo}:{}),versao:estado.versao,nomeEsperado:estado.nome})
+    gerir:(acao,nome,tipo,coordenador=false,edicao)=>{
+      if(!online||!estado?.coord||!sessao||!['convidar','renovar','bloquear','delegar'].includes(acao))
+        throw Error('Acesso da coordenação.');
+      if((coordenador||acao==='delegar'||estado.membros?.some(m=>m.nome===nome&&m.coordenador))&&!titularGoogle())
+        throw Error('Entre com a conta Google do titular.');
+      if(acao==='delegar'&&(!Number.isSafeInteger(edicao)||!estado.membros?.some(m=>m.nome===nome&&m.ativo&&!m.pendente&&m.edicao===edicao)))
+        throw Error('Atualize a equipe antes de alterar a permissão.');
+      const dados=acao==='convidar'?{tipo,...(coordenador?{coordenador:true}:{})}:acao==='delegar'?{coordenador,edicao}:{};
+      return solicitar(acao,{nome,...dados,versao:estado.versao,nomeEsperado:estado.nome});
+    }
   });
 })();

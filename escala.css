@@ -643,3 +643,11 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 .history-list{margin:0 0 18px}
 .history-item{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
 .history-item small{font-size:.92rem}
+
+.coord-grant,.coord-access{margin:14px 0;padding:13px;border:1px solid #cadfd5;background:#fff;border-radius:12px;color:var(--green);overflow-wrap:anywhere}
+.coord-grant{display:flex;align-items:flex-start;gap:12px;cursor:pointer}
+.coord-grant:has(:checked){border-color:var(--accent);background:#e2f1e9}
+.coord-grant input{accent-color:var(--accent);margin:1px 0 0;width:22px;height:22px;flex-shrink:0}
+.coord-grant small,.grant-note,.coord-access p{display:block;color:var(--muted);font-size:.88rem;line-height:1.48;margin:5px 0 0}
+.grant-note,.coord-access button{margin-top:12px}
+.coord-access{background:#f1f8f4}

@@ -710,7 +710,7 @@ function historicoPessoa(){
   dialog('Histórico por pessoa');
   const sel=el('select','field');sel.id='pessoaHistorico';
   const label=el('label','fieldlabel','Participante');label.htmlFor=sel.id;
-  const nomes=[...new Set([db.nome,...db.membros().map(m=>m.nome)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const nomes=[...new Set([db.nome,...db.nomes(),...db.membros().map(m=>m.nome)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   sel.append(new Option('Escolha um nome',''));
   for(const nome of nomes)sel.append(new Option(nome,nome));
   const lista=el('section','history-list');lista.setAttribute('aria-live','polite');
@@ -784,7 +784,7 @@ function coord(aba='painel',inicio=''){
     }:undefined,
     abrirHistorico:adminOnline()?historicoPessoa:undefined,
     abrirLimiteDiario:adminOnline()?limiteDiario:undefined,
-    abrirLimpeza:adminOnline()?()=>demonstracao():undefined,
+    abrirLimpeza:adminOnline()&&!db.coordenador?()=>demonstracao():undefined,
     gerarCodigos:online&&user&&db.coord?convites:undefined,
     mostrarLinkGrupo:online&&user&&db.coord?ancoraGrupo:undefined});
 }
@@ -867,6 +867,7 @@ function planilhaEquipe(inicio){
     }
   });
 }
+const permissoesCoord='Pode organizar a escala, definir limites, consultar o histórico, aprovar pedidos e gerenciar códigos dos participantes.';
 function convites(){
   if(!online||!user||!db.coord)return;
   if(busy)return notify('Aguarde a atualização da escala.');
@@ -915,12 +916,31 @@ function convites(){
     const valor=lerNome();
     nota.textContent=erroNome(valor);
     if(nota.textContent){nome.setAttribute('aria-invalid','true');nome.focus();return;}
+    if(coordenador.checked&&db.googleConfirmado){
+      dialog('Dar acesso à coordenação?');
+      body.append(el('h3','participant-name',valor),el('p','explain',permissoesCoord),
+        el('p','delete-warning','Quem tiver o código terá essas permissões. Envie apenas em conversa privada. Só o titular pode nomear coordenadores ou excluir cadastros.'),
+        button('Gerar código de coordenador',()=>manageInvitation('convidar',valor,tipo,true),'cta'),
+        button('Cancelar',()=>{convites();const campo=$('participantName');if(campo){campo.value=valor;campo.oninput();if(tipo==='coroinha')document.querySelector('.code-new .type-picker button:last-child')?.click();}},'outline'));
+      return;
+    }
     return manageInvitation('convidar',valor,tipo);
   }
   nome.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)criar();};
+  const coordenador=el('input');coordenador.id='novoCoordenador';coordenador.type='checkbox';
+  coordenador.checked=false;coordenador.autocomplete='off';
   const gerar=button('',criar,'cta invite-action');
   gerar.append(icon('plus'),el('span','','Gerar código'));
-  novo.append(label,nome,nota,tipos,previa,gerar);
+  novo.append(label,nome,nota,tipos);
+  if(db.googleConfirmado){
+    const opcao=el('label','coord-grant'),texto=el('span');
+    coordenador.setAttribute('aria-label','Coordenador');
+    texto.append(el('strong','','Coordenador'),el('small','',permissoesCoord));
+    opcao.append(coordenador,texto);novo.append(opcao);
+  }else if(!db.coordenador){
+    novo.append(el('p','muted grant-note','Para nomear coordenadores, entre com a conta Google do titular.'));
+  }
+  novo.append(previa,gerar);
   const titulo=el('h3','date-title team-count','Participantes');
   titulo.append(el('span','',membros.length));
   body.append(button('Planilha da equipe',planilhaEquipe,'outline roster-shortcut'),
@@ -936,10 +956,10 @@ function convites(){
   function filtrar(){
     const termo=clean(busca.value);
     lista.replaceChildren();
-    for(const membro of membros.filter(m=>clean(m.nome+' '+tipoEquipe(m.tipo)).includes(termo))){
+    for(const membro of membros.filter(m=>clean(m.nome+' '+tipoEquipe(m.tipo)+(m.coordenador?' coordenador':'')).includes(termo))){
       const item=button('',membro.pendente?planilhaEquipe:()=>editInvitation(membro),'menu-row participant');
       const pessoa=el('span','participant-summary');
-      pessoa.append(el('span','',membro.nome),el('span','participant-type',tipoEquipe(membro.tipo)));
+      pessoa.append(el('span','',membro.nome),el('span','participant-type',tipoEquipe(membro.tipo)+(membro.coordenador?' · Coordenador':'')));
       item.append(pessoa,el('small',membro.pendente?'access-pending':membro.ativo?'access-active':'access-blocked',membro.pendente?'Pendente':membro.ativo?'Ativo':'Bloqueado'),icon('right'));
       lista.append(item);
     }
@@ -1056,7 +1076,7 @@ function excluirParticipante(m,voltar){
 function editInvitation(membro,mensagem=''){
   const {nome,ativo,tipo,edicao}=membro;
   dialog('Acesso à escala');
-  body.append(el('h3','participant-name',nome),el('p','explain',tipoEquipe(tipo)+(ativo?' · Acesso ativo.':' · Acesso bloqueado.')));
+  body.append(el('h3','participant-name',nome),el('p','explain',tipoEquipe(tipo)+(membro.coordenador?' · Coordenador':'')+(ativo?' · Acesso ativo.':' · Acesso bloqueado.')));
   if(mensagem){
     const aviso=el('p','explain',mensagem);
     aviso.setAttribute('role','alert');body.append(aviso);
@@ -1088,15 +1108,30 @@ function editInvitation(membro,mensagem=''){
       busy=managing=false;$('closeSheet').disabled=false;
     }
   }
+  if(ativo&&db.googleConfirmado){
+    const conceder=!membro.coordenador;
+    const acesso=el('section','coord-access');
+    acesso.append(el('strong','',conceder?'Acesso de participante':'Acesso de coordenador'),
+      el('p','muted',conceder?'Ao promover, você receberá um novo código para enviar à pessoa.':permissoesCoord),
+      button(conceder?'Tornar coordenador':'Retirar coordenação',()=>{
+        dialog(conceder?'Tornar coordenador?':'Retirar coordenação?');
+        body.append(el('h3','participant-name',nome),
+          el('p','explain',conceder?permissoesCoord:'A pessoa poderá continuar na escala como participante, com o mesmo código.'),
+          el('p','delete-warning',conceder?'O código antigo será cancelado e as sessões serão encerradas. Envie o novo código em conversa privada.':'As sessões abertas serão encerradas. As inscrições e o histórico serão mantidos.'),
+          button(conceder?'Confirmar e gerar código':'Retirar permissão',()=>manageInvitation('delegar',nome,tipo,conceder,edicao),'cta'),
+          button('Cancelar',()=>editInvitation(membro),'outline'));
+      },conceder?'outline':'outline red'));
+    body.append(acesso);
+  }
   if(ativo){
     const acoes=el('div','roster-code-buttons');
     acoes.append(button('Ver código',consultar,'outline'),button('Gerar novo',renovar,'outline'));
     body.append(acoes,button('Bloquear acesso',()=>confirmAction('Bloquear acesso?',
-      nome+' perderá o acesso à escala. As inscrições anteriores ficarão preservadas.',
+      nome+' perderá o acesso à escala.'+(membro.coordenador?' A permissão de coordenador será retirada.':'')+' As inscrições anteriores ficarão preservadas.',
       'Bloquear',()=>manageInvitation('bloquear',nome)),'outline red'));
   }else body.append(button('Reativar com novo código',renovar,'cta'));
   if(db.googleConfirmado)body.append(button('Excluir participante',()=>excluirParticipante(membro,()=>editInvitation(membro)),'outline red delete-member'));
-  else body.append(el('p','muted delete-note','Para excluir um participante, saia e entre com a conta Google da coordenação.'));
+  else if(!db.coordenador)body.append(el('p','muted delete-note','Para excluir um participante, saia e entre com a conta Google da coordenação.'));
   body.append(button('Voltar à equipe',convites,'quiet full'));
 }
 function invitationError(message){
@@ -1105,7 +1140,8 @@ function invitationError(message){
     close();await sync('estado');if(user&&db.coord&&!offline)convites();
   },'cta'));
 }
-async function manageInvitation(acao,nome,tipo){
+async function manageInvitation(acao,nome,tipo,coordenador=false,edicao){
+  if((acao==='delegar'||coordenador)&&!db.googleConfirmado)return;
   if(!online||!user||!db.coord||busy)return;
   busy=managing=true;
   dialog(tituloGerador);
@@ -1113,8 +1149,8 @@ async function manageInvitation(acao,nome,tipo){
   const status=el('p','explain','Atualizando o acesso…');status.setAttribute('role','status');body.append(status);
   let codigo;
   try{
-    codigo=await db.gerir(acao,nome,tipo);
-    if(acao!=='bloquear'&&!codigo)throw Error('Não foi possível obter o novo código.');
+    codigo=await db.gerir(acao,nome,tipo,coordenador,edicao);
+    if(acao!=='bloquear'&&!(acao==='delegar'&&!coordenador)&&!codigo)throw Error('Não foi possível obter o novo código.');
   }catch(err){
     managing=false;
     if(err.status===401||!db.nome){
@@ -1130,6 +1166,12 @@ async function manageInvitation(acao,nome,tipo){
   }
   offline=false;syncNote('');updateShared();
   if(!user||!db.coord){close();return;}
+  if(acao==='delegar'&&!coordenador){
+    dialog('Permissão retirada');
+    body.append(el('p','explain participant-name',nome+' pode entrar de novo como participante usando o mesmo código.'),
+      button('Voltar à equipe',convites,'cta'));
+    return;
+  }
   if(acao==='bloquear'){
     dialog('Acesso bloqueado');
     body.append(el('p','explain participant-name',nome+' não pode mais entrar. O histórico foi preservado.'),
@@ -1139,7 +1181,8 @@ async function manageInvitation(acao,nome,tipo){
   showPersonalCode(nome,codigo);
 }
 function showPersonalCode(nome,codigo,primeiro=false){
-  dialog(primeiro?'Guarde seu código de coordenação':'Código pessoal');
+  const delegado=!primeiro&&db.membros().some(m=>m.nome===nome&&m.coordenador);
+  dialog(primeiro?'Guarde seu código de coordenação':delegado?'Código de coordenador':'Código pessoal');
   const campo=el('input','field');
   personalCode=campo;campo.value=codigo;campo.readOnly=true;campo.autocomplete='off';campo.spellcheck=false;
   campo.setAttribute('aria-label','Código pessoal de '+nome);
@@ -1170,7 +1213,7 @@ function showPersonalCode(nome,codigo,primeiro=false){
   const copiar=button('Copiar código',()=>copiarAcesso(false),primeiro?'cta invite-action':'outline');
   body.append(el('p','explain participant-name',primeiro?
     'A ativação foi concluída. Nas próximas vezes, entre com este novo código. Ele dá acesso à coordenação. Não o compartilhe.':
-    'Este código é exclusivo de '+nome+'.'+(telefone?' WhatsApp +'+telefone:'')),
+    'Este código é exclusivo de '+nome+'.'+(delegado?' Dá acesso à coordenação. Compartilhe apenas em conversa privada.':'')+(telefone?' WhatsApp +'+telefone:'')),
     campo,status);
   if(primeiro){
     body.append(copiar,button('Já guardei o código',close,'outline'));
