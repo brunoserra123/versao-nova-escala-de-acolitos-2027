@@ -44,6 +44,7 @@ const icons={
  down:'m6 9 6 6 6-6',left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',
  menu:'M4 6h16M4 12h16M4 18h16', close:'m6 6 12 12M6 18 18 6',
  logout:'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5',
+ chat:'M4.2 17.1A9.4 9.4 0 1 1 7 20L2.6 21.4Z M8.8 7.5c.4-.2.7 0 .9.4l.8 1.8c.2.4-.2.8-.8 1.4.7 1.4 1.9 2.5 3.4 3.1l.9-1.1c.3-.3.5-.3.9-.1l1.7.8c.5.3.4 1.1 0 1.7-.6.9-1.7 1.2-2.9.9-3.4-1-6.1-3.9-6.4-6.1-.2-1.2.4-2.4 1.5-2.8Z',
  check:'m5 12 4 4L19 6',plus:'M5 12h14M12 5v14',
  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v5m0-9v.3',
  settings:'M4 7h7m4 0h5M4 17h4m4 0h8M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM12 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
@@ -574,12 +575,27 @@ function showPersonalCode(nome,codigo,primeiro=false){
   personalCode=campo;campo.value=codigo;campo.readOnly=true;campo.autocomplete='off';campo.spellcheck=false;
   campo.setAttribute('aria-label','Código pessoal de '+nome);
   const status=el('p','muted',primeiro?'Guarde o código antes de fechar. Ele aparece apenas uma vez.':
-    'Copie o código antes de fechar. Se o perder, você poderá gerar outro na lista da equipe.');
+    'Escolha uma conversa particular. O endereço do WhatsApp com o código pode ficar no histórico do navegador.');
   status.setAttribute('role','status');
+  const mensagem=()=>[
+    'Escala de Acólitos e Coroinhas 2027',enderecoEquipe,'',
+    'Seu código pessoal',campo.value,'',
+    'Abra o link, cole o código e toque em Entrar. Guarde o código só para você.'
+  ].join('\n');
+  function enviarWhatsApp(){
+    if(primeiro||!online||!user||!db.coord||!modal.open||personalCode!==campo||!campo.value)return;
+    // Monte o endereço apenas ao tocar. A URL da escala permanece sem credenciais.
+    try{
+      window.open('https://wa.me/?text='+encodeURIComponent(mensagem()),'_blank','noopener,noreferrer');
+      status.textContent='Confira a conversa antes de enviar. Se o WhatsApp não abrir, use “Copiar link e código”.';
+    }catch{
+      status.textContent='O WhatsApp não abriu. Use “Copiar link e código” e cole na conversa particular.';
+    }
+  }
   async function copiarAcesso(comLink){
     if(personalCode!==campo)return;
     try{
-      const texto=comLink?'Escala de Acólitos e Coroinhas 2027\n'+enderecoEquipe+'\n\nSeu código pessoal\n'+campo.value+'\n\nUse este código para entrar e não o compartilhe.':campo.value;
+      const texto=comLink?mensagem():campo.value;
       await navigator.clipboard.writeText(texto);
       if(personalCode!==campo)return;
       status.textContent=primeiro?'Código copiado. Guarde-o em um local seguro.':comLink?
@@ -594,8 +610,15 @@ function showPersonalCode(nome,codigo,primeiro=false){
     'A ativação foi concluída. Nas próximas vezes, entre com este novo código. Ele dá acesso à coordenação. Não o compartilhe.':
     'Este código é exclusivo de '+nome+'.'),
     campo,status);
-  if(!primeiro)body.append(button('Copiar link e código',()=>copiarAcesso(true),'cta invite-action'));
-  body.append(copiar,primeiro?button('Já guardei o código',close,'outline'):button('Voltar à equipe',convites,'quiet full'));
+  if(primeiro){
+    body.append(copiar,button('Já guardei o código',close,'outline'));
+    return;
+  }
+  const enviar=button('',enviarWhatsApp,'cta invite-action share-whatsapp');
+  enviar.append(icon('chat'),el('span','','Enviar pelo WhatsApp'));
+  const alternativas=el('div','invite-copy');
+  alternativas.append(button('Copiar link e código',()=>copiarAcesso(true),'outline'),copiar);
+  body.append(enviar,alternativas,button('Voltar à equipe',convites,'quiet full'));
 }
 function about(){
   if(shared){
