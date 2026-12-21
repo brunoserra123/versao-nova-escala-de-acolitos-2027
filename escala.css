@@ -619,3 +619,11 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
  .logo small{display:none}
  .topline:has(#endbar:not([hidden])) .logo{max-width:105px}
 }
+
+.delete-member,.delete-note{margin-top:12px}
+.delete-note,.delete-status{font-size:.91rem;line-height:1.45}
+.delete-status:not(:empty){margin:14px 0;color:#84402e}
+.delete-warning{color:#813927;background:#fff4ee;border:1px solid #f2d6cb;border-radius:12px;padding:12px 14px;font-size:.92rem;line-height:1.5;margin:8px 0 18px}
+#sheet .cta.destructive{background:#983e2f;color:white}
+.roster-grid .r-send .delete-member{display:block;width:100%;grid-column:1/-1;margin:0;line-height:1.22;font-weight:550}
+@media(max-width:970px){.roster-grid .r-send-active .delete-member{grid-column:1/-1}}

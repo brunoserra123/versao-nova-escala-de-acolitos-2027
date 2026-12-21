@@ -455,6 +455,17 @@ window.abrirPlanilhaEquipe=function(ctx){
           whats.title=pronto?'Enviar convite de '+m.nome:'Ver código de '+m.nome+' antes de enviar';
           envio.append(whats,retorno,acao('Bloquear',()=>alterar(m,'bloquear'),'roster-link block-link'));
         }else envio.append(el('small','',temPedido?'Aguarda aprovação':m.pendente?'Gere o código':'Sem acesso'));
+        if(!temPedido&&db.coord&&db.googleConfirmado&&typeof ctx.excluirParticipante==='function'){
+          const excluir=acao('Excluir participante',()=>{
+            if(!db.coord||!db.googleConfirmado)return;
+            if(m.pendente&&solicitantes().has(chaveNome(m.nome)))return pedidosPrimeiro();
+            abrir('Excluir participante');
+            const versao=tela;
+            return ctx.excluirParticipante(m,()=>{if(ativa()&&versao===tela)lista();});
+          },'roster-link block-link delete-member');
+          excluir.setAttribute('aria-label','Excluir participante '+m.nome);
+          envio.append(excluir);
+        }
         linha.append(nome,tipo,contato,acesso,cod,envio);tbody.append(linha);
       }
     }

@@ -5,25 +5,35 @@
   const caminho='/versao-nova-escala-de-acolitos-2027/';
   const origemValida=window.location?.origin===site;
   const params=origemValida?new URLSearchParams(window.location.search):null;
-  const retorno=origemValida&&window.location.pathname===caminho+'index.html'&&
+  const retorno=origemValida&&(window.location.pathname===caminho+'index.html'||window.location.pathname===caminho)&&
     (params.has('code')||params.has('error')||/(?:^#|&)(?:access_token|error|error_code)=/.test(window.location.hash||''));
   const online=retorno||origemValida&&params.get('modo')==='online';
   const paginaEquipe=['equipe','grupo'].includes(params?.get('acesso'));
   const chavePKCE='escala2027:google:pkce';
-  let codigoGoogle='';
+  let codigoGoogle='',codigoEmail='',retornoEmail=false;
   if(retorno){
     if(!params.has('error')&&!window.location.hash)codigoGoogle=params.get('code')||'';
     window.history.replaceState(null,'',caminho+'?modo=online');
+    if(/^[A-Za-z0-9._~-]{16,512}$/.test(codigoGoogle)){
+      let loginIniciado=false;
+      try{loginIniciado=!!window.sessionStorage.getItem(chavePKCE);}catch{}
+      if(!loginIniciado){
+        retornoEmail=true;codigoEmail=codigoGoogle;codigoGoogle='';
+      }
+    }
   }
   if(online)window.ESCALA_SERVIDOR=true;
   window.ESCALA_ONLINE=online;
   if(window.ESCALA_SERVIDOR!==true)return;
   const base='https://cfkoghqscgbfgfxjduen.supabase.co';
-  let estado=null,sessao='';
-  function limpar(){estado=null;sessao='';}
+  let estado=null,sessao='',googleConfirmado=false;
+  function limpar(){estado=null;sessao='';googleConfirmado=false;}
   async function solicitar(acao,body,apenasPedidos=false){
     const anterior=estado,identidade=sessao;
     const porGoogle=acao==='google'||acao==='disponivel';
+    const exclusao=['solicitar','consultar','validar','excluir','cancelar'].includes(acao);
+    if(exclusao&&(!online||paginaEquipe||(acao==='validar'?!retornoEmail||!!estado:!googleConfirmado||!estado?.coord||!sessao)))
+      throw Error('Acesso exclusivo do coordenador pelo Google.');
     if(porGoogle&&(!online||paginaEquipe))throw Error('Use o código da equipe.');
     if(online&&!sessao&&acao==='estado')return;
     const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000);
@@ -33,10 +43,10 @@
         cache:'no-store',redirect:'error',signal:ctrl.signal,headers:{'X-Escala':'1'}};
       if(online){
         if(document.querySelector('meta[name="escala-api"]')?.content!==base)throw Error('Servidor inválido.');
-        url=base+'/functions/v1/'+(porGoogle?'escala-acesso':'escala-2027');
+        url=base+'/functions/v1/'+(porGoogle?'escala-acesso':exclusao?'escala-exclusao':'escala-2027');
         Object.assign(op,{method:'POST',credentials:'omit',mode:'cors',referrerPolicy:'no-referrer',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({acao,...body,...(porGoogle||acao==='entrar'?{}:{sessao})})});
+          body:JSON.stringify({acao,...body,...(porGoogle||acao==='entrar'||acao==='validar'?{}:{sessao})})});
       }else if(body){
         op.headers['Content-Type']='application/json';
         op.body=JSON.stringify(body);
@@ -51,6 +61,27 @@
           result.erro||'Não foi possível confirmar a operação.');
         erro.status=response.status;
         throw erro;
+      }
+      if(exclusao){
+        if(identidade!==sessao||anterior!==estado)throw Error('A sessão mudou.');
+        if(acao==='validar'){
+          if(result.ok!==true||typeof result.nome!=='string')throw Error('Confirmação inválida.');
+          return result.nome;
+        }
+        if(acao==='solicitar'){
+          if(result.nome!==body.nome||typeof result.pedido!=='string'||!/^[0-9a-f]{32}$/.test(result.pedido))throw Error('Pedido inválido.');
+          return result.pedido;
+        }
+        if(acao==='consultar'){
+          if(typeof result.pronto!=='boolean'||typeof result.nome!=='string')throw Error('Pedido inválido.');
+          return result;
+        }
+        if(acao==='cancelar'){
+          if(result.ok!==true)throw Error('Resposta inválida.');
+          return;
+        }
+        if(result.coord!==true||result.nome!==estado.nome||!Array.isArray(result.membros)||
+           result.membros.some(m=>m.nome===body.nome))throw Error('Confira a planilha.');
       }
       if(acao==='verCodigo'){
         if(anterior!==estado||identidade!==sessao||!estado?.coord||result.nome!==body.nome||
@@ -78,7 +109,7 @@
       if(online&&(acao==='entrar'||acao==='google')){
         if(acao==='google'&&result.coord!==true)throw Error('Acesso restrito.');
         if(!/^[a-f0-9]{64}$/.test(nova))throw Error('Sessão inválida.');
-        sessao=nova;
+        sessao=nova;googleConfirmado=acao==='google';
       }
       estado=dados;
       if(acao==='emitir'){
@@ -135,7 +166,18 @@
     get versao(){return estado?.versao;},
     ler:()=>estado?.rows||[],grade:()=>estado?.grade||{},nomes:()=>estado?.nomes||[],
     entrar:convite=>solicitar('entrar',{convite}),sair:()=>solicitar('sair',{}),
-    retornoGoogle:retorno,entrarGoogle,concluirGoogle,
+    retornoGoogle:retorno&&!retornoEmail,entrarGoogle,concluirGoogle,
+    get googleConfirmado(){return googleConfirmado&&estado?.coord===true;},
+    retornoEmail,
+    validarEmail:async()=>{
+      if(!retornoEmail||!codigoEmail)throw Error('Este link não está disponível.');
+      const nome=await solicitar('validar',{codigo:codigoEmail});
+      codigoEmail='';return nome;
+    },
+    solicitarExclusao:(nome,edicao)=>solicitar('solicitar',{nome,edicao,versao:estado?.versao}),
+    consultarExclusao:pedido=>solicitar('consultar',{pedido}),
+    cancelarExclusao:pedido=>solicitar('cancelar',{pedido}),
+    excluirParticipante:(pedido,nome)=>solicitar('excluir',{pedido,nome}),
     atualizar:()=>solicitar('estado'),
     atualizarPedidos:()=>online&&estado?.coord&&sessao?solicitar('estado',undefined,true):false,
     marcar:(remove,add)=>solicitar('marcar',{tirar:remove.map(s=>s.key),incluir:add.map(s=>s.key),

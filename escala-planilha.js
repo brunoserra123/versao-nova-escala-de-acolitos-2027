@@ -85,7 +85,7 @@ function button(label,fn,cls=''){
   const b=el('button',cls,label);b.type='button';b.onclick=fn;return b;
 }
 const modal=$('sheet'), body=$('sheetBody');
-let personalCode=null,managing=false;
+let personalCode=null,managing=false,aoFecharExclusao=null;
 let limparPlanilha;
 function descartarPlanilha(){
   if(!limparPlanilha)return;
@@ -97,15 +97,17 @@ function forgetCode(){
   personalCode.value='';personalCode.remove();personalCode=null;
 }
 function dialog(title){
+  aoFecharExclusao?.();
   forgetCode();
   if($('accountAlerts'))$('accountAlerts').hidden=true;
   body.replaceChildren();$('dialogTitle').textContent=title;
   if(!modal.open)modal.showModal();
   modal.scrollTop=0;$('closeSheet').focus({preventScroll:true});
 }
-function close(){if(managing)return;descartarPlanilha();forgetCode();if(modal.open)modal.close();}
+function close(){if(managing)return;aoFecharExclusao?.();descartarPlanilha();forgetCode();if(modal.open)modal.close();}
 modal.addEventListener('cancel',e=>{if(managing)e.preventDefault();else forgetCode();});
 modal.addEventListener('close',()=>{if(!modal.open){
+  aoFecharExclusao?.();
   if($('accountAlerts'))$('accountAlerts').hidden=true;
   descartarPlanilha();forgetCode();
 }});
@@ -694,7 +696,7 @@ function planilhaEquipe(inicio){
   limparPlanilha=window.abrirPlanilhaEquipe({
     db,modal,body,dialog,button,icon,el,tipoEquipe,abrirWhatsApp,mensagemConvite,
     linkGrupo,ancoraGrupo,abrirWhatsGrupo,abrirGrupo:inicio==='grupo',abrirPedidos:inicio==='pedidos',
-    autorizado:()=>online&&!!user&&db.coord,
+    excluirParticipante,autorizado:()=>online&&!!user&&db.coord,
     async operar(fn){
       if(!online||!user||!db.coord||busy)throw Error('Atualize a escala e tente novamente.');
       managing=busy=true;$('closeSheet').disabled=true;
@@ -795,6 +797,110 @@ function convites(){
   lupa.append(icon('search'),busca);
   body.append(lupa,lista);
 }
+// A confirmação do Gmail autoriza um pedido. Só a aba original pode concluí-lo.
+function abrirValidacaoEmail(){
+  const confirmar=$('login'),status=$('loginStatus');
+  $('accessTitle').textContent='Confirme seu e-mail';
+  $('accessText').textContent='Confirme apenas se você pediu a exclusão de um participante na Escala do Altar. Você ainda precisará finalizar na aba da coordenação.';
+  $('inviteLabel').hidden=$('invite').hidden=$('googleLogin').hidden=$('accessGoogle').hidden=true;
+  $('examplesLink').hidden=true;
+  $('invite').onkeydown=null;
+  confirmar.textContent='Confirmar meu e-mail';
+  confirmar.onclick=async()=>{
+    if(busy||confirmar.disabled)return;
+    travarEntrada(true);
+    status.textContent='Conferindo o link…';
+    let ok=false;
+    try{
+      const nome=await db.validarEmail();
+      ok=true;
+      $('accessTitle').textContent='E-mail confirmado';
+      $('accessText').textContent='Pedido para excluir '+nome+'. Nenhum cadastro foi apagado.';
+      status.textContent='Volte à aba em que pediu o link e toque em “Já confirmei o e-mail”. Se não reconhece o pedido, cancele-o na escala.';
+      confirmar.hidden=true;
+    }catch(err){
+      status.textContent=err.message;
+    }finally{
+      travarEntrada(false);confirmar.disabled=ok;
+    }
+  };
+}
+function excluirParticipante(m,voltar){
+  if(!online||!user||!db.coord||!db.googleConfirmado||busy)return;
+  const {nome,edicao}=m;
+  let pedido='',aberta=true;
+  dialog('Excluir participante?');
+  const permite=()=>aberta&&modal.open&&db.googleConfirmado&&!busy;
+  const aviso=el('p','delete-status');aviso.setAttribute('role','status');
+  const titulo=el('h3','participant-name',nome);
+  const texto=el('p','explain','Enviaremos um link ao Gmail da coordenação. Mantenha esta aba aberta e confirme em até 10 minutos. Um novo link substitui o anterior.');
+  const efeito=el('p','delete-warning','A exclusão apaga o cadastro, o código e as inscrições nas missas. Também encerra as sessões da pessoa. Não há como desfazer.');
+  const proximo=button('Enviar link por e-mail',iniciar,'cta');
+  const cancelar=button('Cancelar',cancelarPedido,'outline');
+  body.append(titulo,texto,efeito,aviso,proximo,cancelar);
+  function desligar(){
+    aberta=false;aoFecharExclusao=null;
+  }
+  aoFecharExclusao=()=>{
+    desligar();
+    if(pedido&&db.googleConfirmado)db.cancelarExclusao(pedido).catch(()=>{});
+  };
+  async function executar(fn,sucesso){
+    if(!permite())return;
+    busy=managing=proximo.disabled=cancelar.disabled=$('closeSheet').disabled=true;
+    aviso.textContent='Aguarde…';
+    try{
+      const resultado=await fn();
+      if(!aberta||!modal.open||!db.googleConfirmado)return;
+      aviso.textContent='';
+      busy=managing=false;
+      sucesso(resultado);
+    }catch(err){
+      if(err.status===401||!db.nome){
+        desligar();managing=false;updateShared(true);$('loginStatus').textContent=err.message;
+      }else{
+        aviso.textContent=err.message;
+        if(err.status===409||err.status===403){
+          pedido='';proximo.hidden=true;cancelar.textContent='Voltar';
+        }
+      }
+    }finally{
+      busy=managing=proximo.disabled=cancelar.disabled=$('closeSheet').disabled=false;
+    }
+  }
+  function iniciar(){
+    if(pedido)return;
+    return executar(()=>db.solicitarExclusao(nome,edicao),id=>{
+      pedido=id;
+      $('dialogTitle').textContent='Confira seu Gmail';
+      texto.textContent='Abra o link enviado pelo Supabase e toque em “Confirmar meu e-mail”. Volte a esta aba para continuar. O pedido expira em 10 minutos.';
+      proximo.textContent='Já confirmei o e-mail';proximo.onclick=conferir;
+    });
+  }
+  function conferir(){
+    if(!pedido)return;
+    return executar(()=>db.consultarExclusao(pedido),res=>{
+      if(res.nome!==nome)throw Error('O participante mudou. Cancele e atualize a planilha.');
+      if(!res.pronto){aviso.textContent='A confirmação ainda não chegou. Confira também a pasta de spam.';return;}
+      $('dialogTitle').textContent='Confirmar exclusão';
+      texto.textContent='E-mail confirmado. Quer excluir '+nome+' definitivamente?';
+      if(Number.isInteger(res.inscricoes))texto.textContent+=' Inscrições nas missas — '+res.inscricoes+'.';
+      proximo.textContent='Excluir definitivamente';proximo.className='cta destructive';
+      proximo.onclick=()=>executar(()=>db.excluirParticipante(pedido,nome),()=>{
+        desligar();pedido='';descartarPlanilha();updateShared();
+        dialog('Participante excluído');
+        body.append(el('p','explain',nome+' foi removido da equipe.'),button('Voltar à equipe',convites,'cta'));
+      });
+      cancelar.focus();
+    });
+  }
+  function cancelarPedido(){
+    if(!permite())return;
+    const sair=()=>{desligar();pedido='';voltar();};
+    if(!pedido){sair();return;}
+    return executar(()=>db.cancelarExclusao(pedido),sair);
+  }
+}
 function editInvitation(membro,mensagem=''){
   const {nome,ativo,tipo,edicao}=membro;
   dialog('Acesso à escala');
@@ -837,6 +943,8 @@ function editInvitation(membro,mensagem=''){
       nome+' perderá o acesso à escala. As inscrições anteriores ficarão preservadas.',
       'Bloquear',()=>manageInvitation('bloquear',nome)),'outline red'));
   }else body.append(button('Reativar com novo código',renovar,'cta'));
+  if(db.googleConfirmado)body.append(button('Excluir participante',()=>excluirParticipante(membro,()=>editInvitation(membro)),'outline red delete-member'));
+  else body.append(el('p','muted delete-note','Para excluir um participante, saia e entre com a conta Google da coordenação.'));
   body.append(button('Voltar à equipe',convites,'quiet full'));
 }
 function invitationError(message){
@@ -984,7 +1092,8 @@ if(shared){
   $('logout').onclick=sair;
   $('invite').onkeydown=e=>{if(e.key==='Enter'&&!busy)login();};
   if(online&&!acessoEquipe)$('googleLogin').onclick=entrarGoogle;
-  if(online&&db.retornoGoogle)sync('google',()=>db.concluirGoogle());
+  if(online&&db.retornoEmail)abrirValidacaoEmail();
+  else if(online&&db.retornoGoogle)sync('google',()=>db.concluirGoogle());
   else sync('estado');
 }else{
   $('appBody').hidden=$('tabs').hidden=$('endbar').hidden=false;
@@ -1025,7 +1134,7 @@ function iniciarVersoes(){
   }
   function oferecer(manual=false){
     if(!disponivel||document.hidden||janela.open)return;
-    if(!manual&&(adiada===disponivel||preenchendo()))return;
+    if(!manual&&(adiada===disponivel||preenchendo()||db.retornoEmail))return;
     if(ocupado()){
       if(busy&&!managing)oferecerAoTerminar=()=>{oferecerAoTerminar=null;oferecer();};
       if(manual)notify('Termine a operação em andamento e toque em Atualizar.');
