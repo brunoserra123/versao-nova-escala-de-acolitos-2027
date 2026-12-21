@@ -15,6 +15,18 @@ const orientacao=acessoEquipe?'Digite o código pessoal que recebeu da coordena�
   'Use o código pessoal que você recebeu da coordenação.';
 const saudacao=nome=>'Olá, '+nome+'!';
 const tituloGerador='Gerador de códigos';
+const mensagemConvite=codigo=>[
+  'Escala de Acólitos e Coroinhas 2027',enderecoEquipe,'',
+  'Seu código pessoal',codigo,'',
+  'Abra o link, cole o código e toque em Entrar. Guarde o código só para você.'
+].join('\n');
+function abrirWhatsApp(codigo,telefone=''){
+  if(!online||!user||!db.coord||!codigo||!/^(?:[1-9][0-9]{7,14})?$/.test(telefone))return false;
+  try{
+    window.open('https://wa.me/'+telefone+'?text='+encodeURIComponent(mensagemConvite(codigo)),'_blank','noopener,noreferrer');
+    return true;
+  }catch{return false;}
+}
 const A=window.agenda,db=shared?window.escalaRede:window.escalaLocal;
 if(online){
   document.title='Escala do Altar 2027';
@@ -38,6 +50,7 @@ let month=startMonth(), filter='weekend', user='Bruno', groups=[],slots=[],mine=
 if(shared)user='';
 else try { const saved=localStorage.getItem(profileKey);if(saved===''||people.includes(saved)) user=saved; } catch {}
 const icons={
+ table:'M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM3 9h18M3 15h18M10 9v12',
  calendar:'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4M17 3v4M3 10h18M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1',
  bookmark:'M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z',
  people:'M15 20v-1a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v1M12.5 7.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm4-3.7a4 4 0 0 1 0 7.4M18 14.5a5 5 0 0 1 4 4.9v.6',
@@ -66,6 +79,12 @@ function button(label,fn,cls=''){
 }
 const modal=$('sheet'), body=$('sheetBody');
 let personalCode=null,managing=false;
+let limparPlanilha;
+function descartarPlanilha(){
+  if(!limparPlanilha)return;
+  limparPlanilha();limparPlanilha=null;
+  modal.className='';body.replaceChildren();
+}
 function forgetCode(){
   if(!personalCode)return;
   personalCode.value='';personalCode.remove();personalCode=null;
@@ -76,9 +95,9 @@ function dialog(title){
   if(!modal.open)modal.showModal();
   modal.scrollTop=0;$('closeSheet').focus({preventScroll:true});
 }
-function close(){if(managing)return;forgetCode();if(modal.open)modal.close();}
+function close(){if(managing)return;descartarPlanilha();forgetCode();if(modal.open)modal.close();}
 modal.addEventListener('cancel',e=>{if(managing)e.preventDefault();else forgetCode();});
-modal.addEventListener('close',()=>{if(!modal.open)forgetCode();});
+modal.addEventListener('close',()=>{if(!modal.open){descartarPlanilha();forgetCode();}});
 $('closeSheet').onclick=close;
 modal.onclick=e=>{if(e.target===modal){
   const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
@@ -129,6 +148,7 @@ function updateShared(signedOut=false){
   }
   $('access').hidden=!!user;
   $('logout').hidden=!user;
+  $('openRoster').hidden=!(online&&user&&db.coord);
   $('goCoord').hidden=$('openRoles').hidden=!db.coord;
   if($('generateCodes'))$('generateCodes').hidden=!(online&&user&&db.coord);
   if(!user)return;
@@ -435,6 +455,30 @@ function coord(aba='painel',inicio=''){
     gerarCodigos:online&&user&&db.coord?convites:undefined});
 }
 const tipoEquipe=tipo=>tipo==='coroinha'?'Coroinha':tipo==='acolito'?'Acólito':'Participante';
+function planilhaEquipe(){
+  if(!online||!user||!db.coord||busy)return;
+  descartarPlanilha();
+  limparPlanilha=window.abrirPlanilhaEquipe({
+    db,modal,body,dialog,button,icon,el,tipoEquipe,abrirWhatsApp,mensagemConvite,
+    autorizado:()=>online&&!!user&&db.coord,
+    async operar(fn){
+      if(!online||!user||!db.coord||busy)throw Error('Atualize a escala e tente novamente.');
+      managing=busy=true;$('closeSheet').disabled=true;
+      try{
+        const resultado=await fn();
+        offline=false;syncNote('');updateShared();
+        return resultado;
+      }catch(err){
+        if(err.status===401||!db.nome){
+          managing=false;updateShared(true);$('loginStatus').textContent=err.message;
+        }
+        throw err;
+      }finally{
+        managing=busy=false;$('closeSheet').disabled=false;
+      }
+    }
+  });
+}
 function convites(){
   if(!online||!user||!db.coord)return;
   if(busy)return notify('Aguarde a atualização da escala.');
@@ -489,7 +533,8 @@ function convites(){
   novo.append(label,nome,nota,tipos,previa,gerar);
   const titulo=el('h3','date-title team-count','Participantes');
   titulo.append(el('span','',membros.length));
-  body.append(el('p','explain','Cadastre o nome como deve aparecer na escala. A pessoa entra só com o código, sem precisar de e-mail.'),novo,titulo);
+  body.append(button('Planilha da equipe',planilhaEquipe,'outline roster-shortcut'),
+    el('p','explain','Cadastre o nome como deve aparecer na escala. A pessoa entra só com o código, sem precisar de e-mail.'),novo,titulo);
   if(!membros.length){
     body.append(el('p','muted team-empty','Quando você gerar o primeiro código, o nome aparecerá aqui.'));
     return;
@@ -502,10 +547,10 @@ function convites(){
     const termo=clean(busca.value);
     lista.replaceChildren();
     for(const membro of membros.filter(m=>clean(m.nome+' '+tipoEquipe(m.tipo)).includes(termo))){
-      const item=button('',()=>editInvitation(membro),'menu-row participant');
+      const item=button('',membro.pendente?planilhaEquipe:()=>editInvitation(membro),'menu-row participant');
       const pessoa=el('span','participant-summary');
       pessoa.append(el('span','',membro.nome),el('span','participant-type',tipoEquipe(membro.tipo)));
-      item.append(pessoa,el('small',membro.ativo?'access-active':'access-blocked',membro.ativo?'Ativo':'Bloqueado'),icon('right'));
+      item.append(pessoa,el('small',membro.pendente?'access-pending':membro.ativo?'access-active':'access-blocked',membro.pendente?'Pendente':membro.ativo?'Ativo':'Bloqueado'),icon('right'));
       lista.append(item);
     }
     if(!lista.childElementCount)lista.append(el('p','muted team-empty','Nenhum participante encontrado.'));
@@ -577,25 +622,18 @@ function showPersonalCode(nome,codigo,primeiro=false){
   const status=el('p','muted',primeiro?'Guarde o código antes de fechar. Ele aparece apenas uma vez.':
     'Escolha uma conversa particular. O endereço do WhatsApp com o código pode ficar no histórico do navegador.');
   status.setAttribute('role','status');
-  const mensagem=()=>[
-    'Escala de Acólitos e Coroinhas 2027',enderecoEquipe,'',
-    'Seu código pessoal',campo.value,'',
-    'Abra o link, cole o código e toque em Entrar. Guarde o código só para você.'
-  ].join('\n');
+  const telefone=primeiro?'':db.membros().find(m=>m.nome===nome)?.telefone||'';
   function enviarWhatsApp(){
     if(primeiro||!online||!user||!db.coord||!modal.open||personalCode!==campo||!campo.value)return;
     // Monte o endereço apenas ao tocar. A URL da escala permanece sem credenciais.
-    try{
-      window.open('https://wa.me/?text='+encodeURIComponent(mensagem()),'_blank','noopener,noreferrer');
-      status.textContent='Confira a conversa antes de enviar. Se o WhatsApp não abrir, use “Copiar link e código”.';
-    }catch{
-      status.textContent='O WhatsApp não abriu. Use “Copiar link e código” e cole na conversa particular.';
-    }
+    status.textContent=abrirWhatsApp(campo.value,telefone)?
+      'Confira a conversa antes de enviar. Se o WhatsApp não abrir, use “Copiar link e código”.':
+      'O WhatsApp não abriu. Use “Copiar link e código” e cole na conversa particular.';
   }
   async function copiarAcesso(comLink){
     if(personalCode!==campo)return;
     try{
-      const texto=comLink?mensagem():campo.value;
+      const texto=comLink?mensagemConvite(campo.value):campo.value;
       await navigator.clipboard.writeText(texto);
       if(personalCode!==campo)return;
       status.textContent=primeiro?'Código copiado. Guarde-o em um local seguro.':comLink?
@@ -608,7 +646,7 @@ function showPersonalCode(nome,codigo,primeiro=false){
   const copiar=button('Copiar código',()=>copiarAcesso(false),primeiro?'cta invite-action':'outline');
   body.append(el('p','explain participant-name',primeiro?
     'A ativação foi concluída. Nas próximas vezes, entre com este novo código. Ele dá acesso à coordenação. Não o compartilhe.':
-    'Este código é exclusivo de '+nome+'.'),
+    'Este código é exclusivo de '+nome+'.'+(telefone?' WhatsApp +'+telefone:'')),
     campo,status);
   if(primeiro){
     body.append(copiar,button('Já guardei o código',close,'outline'));
@@ -645,7 +683,7 @@ function more(){
   dialog('Mais opções');
   const actions=[['people',shared?'Minha conta':'Trocar de nome',chooseName],['repeat','Repetir horário',repeat]];
   if(!shared||db.coord)actions.push(['settings','Coordenação',()=>coord()],['calendar','Relatório do mês',()=>coord('relatorio')]);
-  if(online&&user&&db.coord)actions.push(['people',tituloGerador,convites]);
+  if(online&&user&&db.coord)actions.push(['table','Planilha da equipe',planilhaEquipe],['people',tituloGerador,convites]);
   if(online)actions.push(['repeat','Atualizar escala',()=>{close();return sync('estado',null,'Escala atualizada.');}]);
   if(!shared)actions.push(['download','Usar no celular',install]);
   actions.push(['info',online?'Sobre a Escala 2027':'Sobre esta prévia',about]);
@@ -660,6 +698,7 @@ $('manageMine').onclick=$('showMine').onclick=openMine;
 $('profile').onclick=chooseName;$('more').onclick=more;
 $('showCalendar').onclick=()=>$('calendario').scrollIntoView({block:'start'});
 $('openRoles').onclick=()=>coord('funcoes');
+$('openRoster').onclick=planilhaEquipe;
 $('goCoord').onclick=()=>coord();$('demo').onclick=about;
 if($('generateCodes'))$('generateCodes').onclick=convites;
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;render();};

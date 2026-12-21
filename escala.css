@@ -322,3 +322,114 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 #sheetBody .participant small{font-weight:600;font-size:.78rem;border-radius:16px;padding:4px 9px}
 .access-active{color:var(--green);background:var(--mint)}
 .access-blocked{color:#8d352d;background:#fceeea}
+/* Planilha privada da coordenação */
+#openRoster{color:var(--green);font-weight:680}
+#sheetBody .roster-shortcut{margin-bottom:14px;background:var(--mint)}
+#sheet.roster-wide{width:min(1110px,96vw);max-width:96vw;max-height:93dvh}
+#sheet.roster-wide .sheet-head{padding-block:10px}
+.roster-wide #sheetBody{padding-top:18px}
+.roster-small .fieldlabel:not(:first-child){margin-top:16px}
+.roster-small textarea{font-family:inherit;resize:vertical;min-height:125px}
+.roster-small .cta{margin-top:16px}
+.roster-small .muted,.roster-small .explain,.roster-list{overflow-wrap:anywhere}
+.roster-list{background:var(--paper);padding:12px;border-radius:10px;max-height:29dvh;overflow:auto}
+.roster-actions,.roster-bar,.roster-tools,.roster-pending{display:flex;align-items:center;gap:10px}
+.roster-bar{margin-bottom:16px}
+.roster-total{display:grid;gap:2px;margin-right:auto;line-height:1.25}
+.roster-total strong{font-size:1.14rem;color:var(--green)}
+.roster-total span,.roster-tip,.roster-grid small{color:var(--muted);font-size:.86rem}
+.roster-wide button:not(.iconbutton){display:inline-flex;gap:7px;justify-content:center;align-items:center}
+.roster-bar button,.roster-tools button,.roster-actions button{width:auto;flex:none}
+.roster-bar .ico,.roster-tools .ico,.r-whats .ico{flex:none;width:18px;height:18px}
+.roster-tools .team-search{margin:0;flex:1;min-width:0}
+#rosterSearch{padding-left:40px}
+.roster-tools select{width:175px}
+.roster-actions{justify-content:flex-end;margin-top:16px}
+.roster-tip{margin-block:12px 15px;line-height:1.4}
+.roster-pending,.roster-status,.roster-error{color:var(--green);background:var(--mint);border-radius:10px;margin-top:12px;padding:10px 13px;overflow-wrap:anywhere;font-size:.91rem}
+.roster-status{border-left:3px solid var(--accent)}
+.roster-error{background:#fff2f0;color:#8d352d}
+.roster-error:empty,.roster-status:empty{display:none}
+.roster-pending{justify-content:space-between;padding-block:4px;min-height:42px;background:#fff6df;color:#745117}
+.roster-grid{border:1px solid var(--line);width:100%;border-spacing:0;border-radius:14px;overflow:hidden;text-align:left;font-size:.92rem;table-layout:fixed}
+.roster-grid th,.roster-grid td{padding:10px 12px;overflow-wrap:anywhere}
+.roster-grid thead{background:#edf5f0;color:#345b4e;font-size:.81rem}
+.roster-grid thead th{padding-block:13px}
+.roster-grid :is(th,td):first-child{padding-left:16px}
+.roster-grid tbody :is(th,td){border-top:1px solid var(--line)}
+.roster-grid tbody tr:nth-child(even){background:#fafcfb}
+.roster-grid:not(.roster-review) thead th:nth-child(1){width:19%}
+.roster-grid:not(.roster-review) thead th:nth-child(2){width:11%}
+.roster-grid:not(.roster-review) thead th:nth-child(3){width:20%}
+.roster-grid:not(.roster-review) thead th:nth-child(4){width:16%}
+.roster-grid small{display:block;margin-top:4px;font-size:.77rem}
+.roster-grid button{font-size:.85rem;line-height:1.25;padding:6px;min-height:38px;max-width:100%}
+.roster-grid .outline,.r-whats{min-height:42px}
+.roster-grid .r-code,.roster-grid .r-send{text-align:center}
+.roster-grid:not(.roster-review) thead th:nth-last-child(-n+2){text-align:center}
+.r-badge{font-size:.78rem;font-weight:650;padding:4px 8px;border-radius:12px;display:inline-block}
+.access-issued{color:#315e7a;background:#e8f3fc}
+.access-pending{color:#795210;background:#fff1cd}
+.roster-link{min-height:40px;padding:5px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.roster-grid .phone-link{font-variant-numeric:tabular-nums;text-align:left;padding-left:0}
+.roster-grid .block-link{color:#933f31}
+.r-whats{background:#087650;color:white;min-height:42px;width:100%;border:1px solid transparent}
+.r-whats.r-wait{background:#fff;border-color:#c8ddd6;color:var(--accent)}
+.roster-review thead th:first-child{width:9%}
+.roster-review thead th:nth-child(3){width:15%}
+.roster-review .invalid td{background:#fff3ef;color:#8d352d}
+.roster-empty{background:var(--paper);border:1px dashed #b5cdc2;border-radius:14px;padding:30px 18px;text-align:center}
+.roster-empty>.ico{height:34px;width:34px;color:var(--accent);margin:0 auto 9px}
+@media(hover:hover){.roster-link:hover{background:#eaf3ee}.r-whats:hover{filter:brightness(.94)}}
+@media(min-width:781px){
+ #username{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #tabs:has(#openRoster:not([hidden])){gap:clamp(6px,1.2vw,18px)}
+}
+@media(min-width:781px) and (max-width:1020px){
+ .topline:has(#openRoster:not([hidden])) #username{display:none}
+ #tabs:has(#openRoster:not([hidden])) button{padding-inline:3px;gap:5px;font-size:.87rem}
+}
+@media(max-width:970px){
+ .roster-grid,.roster-grid tbody{display:block;width:100%;border:0;border-radius:0}
+ .roster-grid thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .roster-grid tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(325px,100%),1fr));gap:12px}
+ .roster-grid tbody tr{display:grid;gap:4px 10px;align-content:start;align-items:center;grid-template-columns:1fr 1fr;min-width:0;border:1px solid var(--line);border-radius:15px;padding:13px}
+ .roster-grid tbody tr :is(th,td),.roster-grid tbody tr :is(th,td):first-child{border:0;padding:0;min-width:0}
+ .r-name{grid-column:1/-1;grid-row:1;font-size:1.04rem}
+ .r-type{grid-row:2;grid-column:1;color:var(--muted)}
+ .r-access{grid-row:2 / 4;grid-column:2;text-align:right}
+ .r-phone{grid-row:3;grid-column:1}
+ .roster-grid tbody tr .r-code,.roster-grid tbody tr .r-send{grid-row:4;align-self:start;border-top:1px solid var(--line);padding-top:10px}
+ .roster-grid button{min-height:44px}
+ .r-code button,.r-send button{width:100%}
+ .roster-grid .r-code .roster-link:first-child{border:1px solid #c8ddd6;background:#fff;text-decoration:none}
+ .roster-review tr td:nth-child(1):before{content:'Linha '}
+ .roster-review tr td:nth-child(2){font-weight:700}
+ .roster-review tr td:nth-child(5){grid-column:1/-1;font-weight:600}
+}
+@media(max-width:780px){
+ #sheet.roster-wide{width:100%;max-width:100%;height:95dvh;max-height:95dvh}
+ #sheet.roster-wide .sheet-head{padding-block:7px}
+ #sheet.roster-wide #sheetBody{padding:14px 14px calc(24px + env(safe-area-inset-bottom))}
+ .roster-grid tbody{grid-template-columns:1fr}
+ .roster-grid .phone-link{font-size:.83rem}
+}
+@media(max-width:600px){
+ .roster-tools,.roster-bar{flex-wrap:wrap;gap:8px}
+ .roster-total{flex:1 0 100%;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+ .roster-bar button{flex:1;padding-inline:6px;font-size:.87rem}
+ .roster-tools .team-search{flex:1 0 100%}
+ .roster-tools select{flex:1;min-width:0;width:auto}
+ .roster-bar{margin-bottom:9px}
+ .roster-tip{font-size:.82rem}
+ .roster-actions{flex-direction:column-reverse;gap:8px}
+ .roster-actions button{width:100%}
+ .roster-pending{font-size:.8rem;line-height:1.25}
+ .roster-pending button{font-size:.8rem;min-height:44px}
+}
+@media(max-width:400px){
+ #tabs:has(#openRoster:not([hidden])) button{font-size:.73rem;letter-spacing:-.2px}
+ #tabs:has(#openRoster:not([hidden])) #showMine{flex:1.25}
+ .roster-grid tbody tr{padding:11px;gap:3px 6px}
+ .roster-grid .r-whats{gap:3px!important;font-size:.81rem}
+}

@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="marca.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="escala.css?v=202709">
+  <link rel="stylesheet" href="escala.css?v=202710">
   <link rel="stylesheet" href="coordenacao.css">
 </head>
 <body>
@@ -23,6 +23,7 @@
       <button id="showCalendar" aria-current="page"><i data-icon="calendar"></i>Escala</button>
       <button id="showMine"><i data-icon="bookmark"></i>Minhas missas<span id="countPill" hidden>0</span></button>
       <button id="openRoles"><i data-icon="people"></i>Funções</button>
+      <button id="openRoster" type="button" aria-haspopup="dialog" hidden><i data-icon="table"></i>Planilha</button>
     </nav>
     <div class="endbar" id="endbar" hidden>
       <button id="profile" aria-haspopup="dialog"><span id="avatar"></span><span id="username">Nome</span><i data-icon="down"></i></button>
@@ -106,10 +107,12 @@
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript>Ative o JavaScript no navegador para usar a escala.</noscript>
   <script src="config-escala.js"></script>
-  <script src="rede.js?v=202706"></script>
+  <script src="rede.js?v=202710"></script>
   <script src="dados.js"></script>
   <script src="agenda.js"></script>
   <script src="coordenacao.js?v=202707"></script>
-  <script src="escala-planilha.js?v=202709"></script>
+  <script src="importar-equipe.js?v=202710"></script>
+  <script src="planilha-equipe.js?v=202710"></script>
+  <script src="escala-planilha.js?v=202710"></script>
 </body>
 </html>
