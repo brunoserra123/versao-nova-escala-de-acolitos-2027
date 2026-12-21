@@ -62,6 +62,11 @@
         erro.status=response.status;
         throw erro;
       }
+      if(acao==='historico'){
+        if(anterior!==estado||identidade!==sessao||!estado?.coord||result.nome!==body.nome||!Array.isArray(result.historico))
+          throw Error('Confira o nome e atualize a escala.');
+        return result.historico;
+      }
       if(exclusao){
         if(identidade!==sessao||anterior!==estado)throw Error('A sessão mudou.');
         if(acao==='validar'){
@@ -183,6 +188,15 @@
     marcar:(remove,add,funcoes)=>solicitar('marcar',{...(online&&funcoes?{funcoes}:{}),tirar:remove.map(s=>s.key),incluir:add.map(s=>s.key),
       versao:estado.versao,nomeEsperado:estado.nome}),
     salvar:equipe,
+    get limiteDiario(){return estado?.limiteDiario??null;},
+    definirLimite:limiteDiario=>{
+      if(!online||!estado?.coord||!sessao)throw Error('Acesso da coordenação.');
+      return solicitar('limiteDiario',{limiteDiario,versao:estado.versao,nomeEsperado:estado.nome});
+    },
+    historico:nome=>{
+      if(!online||!estado?.coord||!sessao)throw Error('Acesso da coordenação.');
+      return solicitar('historico',{nome,nomeEsperado:estado.nome});
+    },
     membros:()=>estado?.membros||[],
     grupo:()=>estado?.coord===true?estado.grupo||'':'',
     pedidos:()=>estado?.coord===true?estado.pedidos||[]:[],

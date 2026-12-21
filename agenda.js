@@ -68,7 +68,7 @@
     return groups;
   }
   // Uma troca é gravada junto, sem remover a inscrição se o destino for inválido.
-  function change(rows,user,remove,add,now=localNow(),escolhas={}){
+  function change(rows,user,remove,add,now=localNow(),escolhas={},limiteDiario=null){
     if(!user||[...remove,...add].some(s=>s.key<now))throw Error('Este horário já passou. Atualize a escala.');
     const result=rows.slice();
     for(const slot of [...remove,...add]){
@@ -87,6 +87,14 @@
       }
       const updated={...row,acolitos:names.join(', '),funcoes};
       if(i<0)result.push(updated);else result[i]=updated;
+    }
+    if(Number.isInteger(limiteDiario)&&limiteDiario>0){
+      const dias=new Set(add.map(s=>s.key.slice(0,10)));
+      const contar=(lista,dia)=>lista.filter(r=>rowKey(r).slice(0,10)===dia&&people(r).includes(user)).length;
+      for(const dia of dias){
+        const n=contar(result,dia);
+        if(n>limiteDiario&&n>contar(rows,dia))throw Error('Limite diário atingido. Escolha outro dia ou troque de horário.');
+      }
     }
     for(const [key,papel] of Object.entries(escolhas)){
       const i=result.findIndex(r=>rowKey(r)===key),row=result[i];

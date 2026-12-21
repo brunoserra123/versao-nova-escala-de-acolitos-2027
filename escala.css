@@ -637,3 +637,9 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
   #sheetBody .choice-actions:has(>button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
   #sheetBody .choice-actions:has(>button:nth-child(4)) button{width:100%;min-height:42px}
 }
+
+.demo-open{display:flex;align-items:center;justify-content:center;border-radius:12px;text-decoration:none;box-sizing:border-box}
+.history-rule,.history-list h3{margin:22px 0 10px}
+.history-list{margin:0 0 18px}
+.history-item{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+.history-item small{font-size:.92rem}

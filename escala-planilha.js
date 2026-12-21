@@ -392,6 +392,10 @@ function prepararPedido(){
   };
   abrir(valido?'pedido':'entrar');
 }
+let porDia=new Map();
+function limiteAtingido(s,origem){
+  return db.limiteDiario!=null&&origem?.date!==s.date&&(porDia.get(s.date)||0)>=db.limiteDiario;
+}
 const lotada=s=>s.limite!=null&&s.names.length>=s.limite;
 const ocupacao=s=>s.limite==null?'Sem limite':s.names.length+' de '+s.limite+(lotada(s)?' · Lotada':'');
 function campoFuncao(s){
@@ -412,6 +416,7 @@ function minhaFuncao(s,editar=false){
     button('Voltar',editar?openMine:close,'outline'));
 }
 function change(remove,add,msg,undoable=true,escolhas){
+  if(add.some(s=>limiteAtingido(s,remove[0])))return notify('Limite diário atingido. Use Trocar em Minhas missas.');
   if(add.some(lotada))return notify('Esta missa está lotada. Escolha outro horário.');
   if(!user)return chooseName();
   if(shared){
@@ -420,7 +425,7 @@ function change(remove,add,msg,undoable=true,escolhas){
     return sync('marcar',()=>db.marcar(remove,add,escolhas),msg);
   }
   try{
-    const old=db.ler(),next=A.change(old,user,remove,add,undefined,escolhas),priorUser=user;
+    const old=db.ler(),next=A.change(old,user,remove,add,undefined,escolhas,db.limiteDiario),priorUser=user;
     save(next);close();
     notify(msg,undoable?()=>{
       if(user!==priorUser||JSON.stringify(db.ler())!==JSON.stringify(next))return notify('A escala mudou. Confira suas missas.');
@@ -431,6 +436,7 @@ function change(remove,add,msg,undoable=true,escolhas){
 function toggle(s){
   if(!user)return chooseName();
   if(selected(s))return confirmAction('Desmarcar missa?',when(s)+(s.funcoes[user]?' · '+s.funcoes[user]:''),'Desmarcar',()=>change([s],[],'Missa desmarcada.'));
+  if(limiteAtingido(s))return notify('Limite diário atingido. Use Trocar em Minhas missas.');
   if(lotada(s))return notify('Esta missa está lotada. Escolha outro horário.');
   if(s.modoFuncoes==='pessoa')return minhaFuncao(s);
   return change([],[s],'Missa marcada · '+s.date.slice(0,5)+' às '+s.time);
@@ -447,9 +453,10 @@ function dayCard(group){
     const checked=selected(s),b=button('',()=>toggle(s),'slot');
     b.setAttribute('aria-pressed',String(checked));b.dataset.slot=s.key;
     const cheia=lotada(s),vagas=ocupacao(s);
-    b.disabled=cheia&&!checked;
-    const resumo=s.limite!=null?vagas:s.label||(checked?'Marcada':s.names.length?serverCount(s.names.length):'Sem equipe');
-    b.setAttribute('aria-label',when(s)+(checked?', marcada':cheia?'':', disponível')+', '+(s.limite!=null?vagas:serverCount(s.names.length)));
+    const diario=!checked&&!cheia&&limiteAtingido(s);
+    b.disabled=diario||(cheia&&!checked);
+    const resumo=diario?'Limite diário':s.limite!=null?vagas:s.label||(checked?'Marcada':s.names.length?serverCount(s.names.length):'Sem equipe');
+    b.setAttribute('aria-label',when(s)+(checked?', marcada':diario?', limite diário atingido':cheia?'':', disponível')+', '+(s.limite!=null?vagas:serverCount(s.names.length)));
     const line=el('span','time');line.append(el('strong','',s.time));
     if(!b.disabled)line.append(icon(checked?'check':'plus'));
     b.append(line,el('span','slot-sub',resumo));
@@ -520,6 +527,13 @@ function render(){
   if(shared&&!user)return;
   const now=A.localNow(),current=startMonth(now),last=online&&month==='2027-12';
   const rows=db.ler();
+  porDia=new Map();
+  if(user&&db.limiteDiario!=null)for(const r of rows){
+    if(String(r.acolitos||'').split(',').some(n=>n.trim()===user)){
+      const dia=r.data.split('/').map(x=>x.padStart(2,'0')).join('/');
+      porDia.set(dia,(porDia.get(dia)||0)+1);
+    }
+  }
   groups=A.daysOfMonth(month,grade,rows,now);slots=groups.flat();mine=slots.filter(selected);
   showNext(rows,now);
   $('username').textContent=user?user.split(' ')[0]:'Visitante';
@@ -528,7 +542,7 @@ function render(){
   $('monthLabel').textContent=A.monthLabel(month).replace(' de ',' ');
   $('today').hidden=month===current;$('prevMonth').disabled=month<=current;$('nextMonth').disabled=last;
   $('today').textContent=online&&now<'2027-01'?'Jan.':'Hoje';
-  $('hint').textContent=user?'Toque nos horários para marcar suas missas.':'Escolha seu nome para marcar uma missa.';
+  $('hint').textContent=user?(db.limiteDiario?'Até '+db.limiteDiario+(db.limiteDiario===1?' missa':' missas')+' por dia. Para mudar o horário, use Trocar em Minhas missas.':'Toque nos horários para marcar suas missas.'):'Escolha seu nome para marcar uma missa.';
   $('demoText').textContent=shared?(online?'Escala 2027':'Teste compartilhado')+' · '+(db.coord?'Coordenação':'Participante'):db.persistente?'Prévia 2027 · Dados de exemplo':'Prévia temporária · Sem gravação';
   for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',String(filter===b.dataset.filter));
   const visible=groups.filter(([s])=>filter==='all'||(filter==='weekend'?s.weekend:s.dayIndex===0));
@@ -578,7 +592,7 @@ function openMine(){
 function swap(s){
   dialog('Trocar horário');
   body.append(el('p','explain','Você marcou '+when(s).toLowerCase()+'. Escolha outra missa deste mês.'));
-  const available=groups.map(g=>g.filter(slot=>!selected(slot)&&!lotada(slot))).filter(g=>g.length);
+  const available=groups.map(g=>g.filter(slot=>!selected(slot)&&!lotada(slot)&&!limiteAtingido(slot,s))).filter(g=>g.length);
   if(!available.length)body.append(el('p','muted','Não há outro horário disponível neste mês.'));
   for(const group of available){
     const first=group[0], choices=el('div','swap-grid');
@@ -598,7 +612,7 @@ function repeat(){
   if(!user)return chooseName();
   dialog('Repetir horário');
   const map=new Map();
-  for(const s of slots.filter(s=>!selected(s)&&!lotada(s))){
+  for(const s of slots.filter(s=>!selected(s)&&!lotada(s)&&!limiteAtingido(s))){
     const k=s.day+' às '+s.time;
     if(!map.has(k))map.set(k,[]);
     map.get(k).push(s);
@@ -655,6 +669,97 @@ function chooseName(){
   search.oninput=populate;populate();
   body.append(el('p','explain','Esta prévia usa nomes de exemplo.'),search,list,button('Ver como visitante',()=>select(''),'outline'));
 }
+function limiteDiario(){
+  if(!adminOnline()||busy)return;
+  dialog('Limite diário');
+  const campo=el('input','field');campo.id='maximoDiario';campo.type='number';campo.step='1';campo.min='1';
+  campo.max='2147483647';campo.inputMode='numeric';campo.placeholder='Sem limite';
+  campo.value=db.limiteDiario==null?'':String(db.limiteDiario);
+  const label=el('label','fieldlabel','Missas por pessoa no mesmo dia');label.htmlFor=campo.id;
+  const ajuda=el('p','muted role-hint','Digite 1 para permitir uma missa por dia ou outro número para definir o máximo. Em branco, fica sem limite.');
+  const aviso=el('p','muted role-hint');aviso.setAttribute('role','status');
+  const gravar=button('Salvar limite',async()=>{
+    if(!validar()||busy||!adminOnline())return;
+    const valor=campo.value===''?null:Number(campo.value);
+    managing=busy=campo.disabled=gravar.disabled=$('closeSheet').disabled=true;
+    aviso.textContent='Salvando…';
+    try{
+      await db.definirLimite(valor);
+      offline=false;syncNote('');updateShared();
+      managing=false;close();notify(valor===null?'Sem limite diário.':'Limite diário salvo.');
+    }catch(err){
+      if(err.status===401||!db.nome){managing=false;updateShared(true);$('loginStatus').textContent=err.message;}
+      else{aviso.textContent=err.message;aviso.className='delete-warning';}
+    }finally{
+      busy=managing=campo.disabled=gravar.disabled=$('closeSheet').disabled=false;
+    }
+  },'cta');
+  function validar(){
+    const ok=!campo.validity?.badInput&&(campo.value===''||(/^\d+$/.test(campo.value)&&Number(campo.value)>0&&Number(campo.value)<=2147483647));
+    campo.setAttribute('aria-invalid',String(!ok));gravar.disabled=!ok;
+    aviso.className=ok?'muted role-hint':'delete-warning';
+    aviso.textContent=ok?'Vale para toda a escala. As inscrições já feitas serão mantidas.':'Informe um número inteiro positivo ou deixe em branco.';
+    return ok;
+  }
+  campo.oninput=validar;
+  body.append(label,campo,ajuda,aviso,gravar,button('Voltar ao painel',()=>{if(!busy)coord();},'outline'));
+  validar();
+}
+function historicoPessoa(){
+  if(!adminOnline()||busy)return;
+  dialog('Histórico por pessoa');
+  const sel=el('select','field');sel.id='pessoaHistorico';
+  const label=el('label','fieldlabel','Participante');label.htmlFor=sel.id;
+  const nomes=[...new Set([db.nome,...db.membros().map(m=>m.nome)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  sel.append(new Option('Escolha um nome',''));
+  for(const nome of nomes)sel.append(new Option(nome,nome));
+  const lista=el('section','history-list');lista.setAttribute('aria-live','polite');
+  let consulta=0;
+  sel.onchange=async()=>{
+    const seq=++consulta,nome=sel.value;lista.replaceChildren();
+    if(!nome||!adminOnline())return;
+    lista.append(el('p','muted','Consultando…'));
+    try{
+      const itens=await db.historico(nome);
+      if(seq!==consulta||!modal.open||!adminOnline())return;
+      const titulo=itens.length===1?'1 missa na escala':itens.length+' missas na escala';
+      lista.replaceChildren(el('h3','',titulo));
+      if(!itens.length)lista.append(el('p','muted','Ainda não há missas passadas para este nome.'));
+      for(const item of itens){
+        const [dia,hora]=item.missa.split(' '),linha=el('div','history-item');
+        linha.append(el('strong','',dia.split('-').reverse().join('/')+' às '+hora));
+        if(item.funcao)linha.append(el('small','muted',item.funcao));
+        lista.append(linha);
+      }
+    }catch(err){
+      if(seq!==consulta)return;
+      if(err.status===401||!db.nome){updateShared(true);$('loginStatus').textContent=err.message;}
+      else lista.replaceChildren(el('p','delete-warning',err.message));
+    }
+  };
+  body.append(el('p','explain','Conta as missas passadas em que a pessoa estava escalada. A presença não é confirmada pelo app.'),
+    label,sel,lista,button('Voltar ao painel',()=>coord(),'outline'));
+}
+function demonstracao(mensagem=''){
+  if(!adminOnline()||busy)return;
+  dialog('Demonstração e limpeza');
+  body.append(el('h3','','Apresentação do app'),el('p','explain','Use a demonstração para apresentar o app sem mostrar os dados da paróquia. Ela abre em outra aba e só usa dados deste navegador.'));
+  const link=el('a','cta demo-open','Abrir demonstração');
+  link.href='./?modo=demo';link.target='_blank';link.rel='noopener noreferrer';
+  body.append(link);
+  const demo=window.demonstracaoLocal;
+  if(demo?.disponivel)body.append(button('Limpar nomes de exemplo',()=>{
+    confirmAction('Limpar nomes de exemplo?','Remove os nomes fictícios, as marcações e as funções deles na demonstração deste navegador. Bruno fica na lista. Nenhum cadastro ou horário da escala online será alterado.','Limpar exemplos',()=>{
+      if(!adminOnline()||busy)return;
+      try{demo.limpar();demonstracao('Nomes de exemplo removidos da demonstração.');}
+      catch(err){demonstracao(err.message);}
+    });
+  },'outline red'));
+  else if(!mensagem)body.append(el('p','muted role-hint','Para apresentar novamente com nomes fictícios, abra a demonstração e vá a Mais opções → Sobre esta prévia → Restaurar exemplos.'));
+  if(mensagem){const aviso=el('p','explain',mensagem);aviso.setAttribute('role','status');body.append(aviso);}
+  body.append(el('h3','history-rule','Escala online'),el('p','explain','Dois dias depois da data da missa, as marcações saem da escala e ficam no histórico por pessoa. Os cadastros e códigos são mantidos.'),
+    button('Histórico por pessoa',historicoPessoa,'outline'),button('Voltar ao painel',()=>coord(),'quiet full'));
+}
 function coord(aba='painel',inicio=''){
   if(shared&&!db.coord)return;
   if(shared&&(busy||offline))return notify('Antes de editar, atualize a escala.');
@@ -668,6 +773,18 @@ function coord(aba='painel',inicio=''){
     return db.ler();
   };
   window.abrirCoordenacao({aba,inicio,mes:A.monthLabel(month),refMes:month,slots,nomes:people,rows:db.ler(),salvar:shared?gravar:save,avisar:notify,compartilhada:shared,online,
+    limparExemplos:!shared&&db.temExemplos?()=>{
+      const limpas=db.limparExemplos();
+      people.splice(0,people.length,...db.nomes());
+      if(user&&!people.includes(user)){
+        user='Bruno';try{localStorage.setItem(profileKey,user);}catch{}
+      }
+      render();
+      return limpas;
+    }:undefined,
+    abrirHistorico:adminOnline()?historicoPessoa:undefined,
+    abrirLimiteDiario:adminOnline()?limiteDiario:undefined,
+    abrirLimpeza:adminOnline()?()=>demonstracao():undefined,
     gerarCodigos:online&&user&&db.coord?convites:undefined,
     mostrarLinkGrupo:online&&user&&db.coord?ancoraGrupo:undefined});
 }
@@ -1076,7 +1193,7 @@ function about(){
   body.append(el('p','explain','Os horários e os nomes são exemplos. Nada aqui altera a planilha ou o site da paróquia.'),
     el('p','explain',db.persistente?'As suas escolhas ficam somente neste navegador e neste dispositivo.':'O navegador bloqueou o armazenamento. Ao recarregar, as escolhas serão perdidas.'),
     button('Restaurar exemplos',()=>confirmAction('Restaurar exemplos?','Isso apagará as marcações e funções de teste deste navegador.','Restaurar',()=>{
-      db.reset();user='Bruno';try{localStorage.removeItem(profileKey);}catch{}filter='weekend';jump(0);close();notify('Exemplos restaurados.');
+      db.reset();people=db.nomes();user='Bruno';try{localStorage.removeItem(profileKey);}catch{}filter='weekend';jump(0);close();notify('Exemplos restaurados.');
     }),'outline'));
 }
 function install(){
@@ -1116,6 +1233,8 @@ function refresh(){
     return;
   }
   if(shared){if(user&&!busy)sync('estado');return;}
+  people=db.nomes();
+  if(user&&!people.includes(user))user='Bruno';
   if(month<A.localNow().slice(0,7))jump(0);else render();
 }
 document.addEventListener('visibilitychange',refresh);

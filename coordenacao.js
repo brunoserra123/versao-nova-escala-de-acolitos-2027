@@ -79,6 +79,7 @@
     let alterado = false, salvando = false, conflito = false, versaoAviso = 0;
     const compartilhada = !!ctx.compartilhada;
     const online = ctx.online === true;
+    let limparExemplos = ctx.limparExemplos;
     const ambiente = online ? 'Escala 2027' : compartilhada ? 'Teste compartilhado' : 'Simulação local';
     const noMes = row => chave(row).slice(0, 7) === ctx.refMes;
     const dialog = elemento('dialog', 'dialog');
@@ -209,6 +210,34 @@
           ctx.gerarCodigos();
         }, 'principal'));
       }
+      if (online) {
+        for (const [titulo, abrir] of [
+          ['Histórico por pessoa', ctx.abrirHistorico],
+          ['Limite diário', ctx.abrirLimiteDiario],
+          ['Demonstração e limpeza', ctx.abrirLimpeza]
+        ]) {
+          if (typeof abrir === 'function') corpo.append(botao(titulo, () => {
+            dialog.close();
+            abrir();
+          }));
+        }
+      }
+      if (!online && !compartilhada) {
+        corpo.append(elemento('h3', '', 'Demonstração'));
+        if (!limparExemplos) corpo.append(elemento('p', 'nota', 'Os nomes de exemplo já foram removidos desta prévia.'));
+      }
+      if (!online && !compartilhada && typeof limparExemplos === 'function') {
+        corpo.append(botao('Limpar nomes de exemplo', () => {
+          confirmar('Remover os nomes fictícios, as inscrições e as funções deles de todos os meses desta prévia? ' +
+            'Bruno e os demais nomes, horários, limites e modos de escolha das funções serão mantidos. ' +
+            'A escala online não será alterada.', 'Limpar exemplos', () => {
+            rows = limparExemplos();
+            limparExemplos = null;
+            exibir('painel');
+            status.textContent = 'Nomes de exemplo removidos desta prévia.';
+          });
+        }, 'perigo'));
+      }
       const proximas = ctx.slots.slice(0, 4);
       corpo.append(elemento('h3', '', 'Próximas missas'));
       const porMissa = new Map(rows.map(r => [chave(r), r]));
@@ -286,14 +315,16 @@
       campoLimite.step = '1';
       campoLimite.id = 'coordLimite';
       campoLimite.setAttribute('aria-label', 'Máximo de pessoas');
-      campoLimite.setAttribute('aria-describedby', 'coordErroLimite');
+      campoLimite.setAttribute('aria-describedby', 'coordDicaLimite coordErroLimite');
       campoLimite.value = limitado ? String(atual.limite) : '';
       campoLimite.oninput = mudou;
       rotulo.append(campoLimite);
+      const dicaLimite = elemento('p', 'nota', 'Deixe em branco para não limitar.');
+      dicaLimite.id = 'coordDicaLimite';
       const erro = elemento('p', 'erro');
       erro.id = 'coordErroLimite';
       erro.setAttribute('role', 'alert');
-      vagas.append(cabecalho, opcoes, rotulo, erro);
+      vagas.append(cabecalho, opcoes, rotulo, dicaLimite, erro);
 
       const pergunta = 'Quem define as funções?';
       const modo = seletor(pergunta, modos, configuravel && modos.some(([id]) => id === atual.modoFuncoes)
@@ -344,27 +375,27 @@
       }
 
       function limite() {
-        return limitado ? Number(campoLimite.value) : null;
+        if (!limitado || (campoLimite.value === '' && !campoLimite.validity?.badInput)) return null;
+        return Number(campoLimite.value);
       }
 
       function validar() {
         const total = limite();
         const inteiro = /^\d+$/.test(campoLimite.value) && total >= 1 && total <= maximo;
         let aviso = '';
-        if (limitado && !inteiro) aviso = 'Informe um número inteiro de 1 a ' + maximo + '.';
-        else if (limitado && total < pessoas.size)
+        if (total !== null && !inteiro) aviso = 'Informe um número inteiro de 1 a ' + maximo + '.';
+        else if (total !== null && total < pessoas.size)
           aviso = 'Já há ' + inscritos(pessoas.size) + '. Aumente o limite ou ajuste a equipe.';
         semLimite.setAttribute('aria-pressed', String(!limitado));
         comLimite.setAttribute('aria-pressed', String(limitado));
-        rotulo.hidden = campoLimite.disabled = !limitado;
-        campoLimite.required = limitado;
+        rotulo.hidden = dicaLimite.hidden = campoLimite.disabled = !limitado;
         campoLimite.setAttribute('aria-invalid', String(!!aviso));
         erro.textContent = aviso;
         contagem.textContent = ocupacao(pessoas.size, aviso ? null : total);
         gravar.disabled = !alterado || !!aviso;
         sugerir.disabled = naHora() || ![...pessoas.values()].includes('');
         if (nome) {
-          nome.disabled = !!aviso || (limitado && pessoas.size >= total);
+          nome.disabled = !!aviso || (total !== null && pessoas.size >= total);
           adicionar.disabled = nome.disabled || !nome.value;
         }
         return !aviso;

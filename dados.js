@@ -1,13 +1,14 @@
 // Base de demonstração isolada da planilha e das chaves da versão publicada.
 (() => {
   'use strict';
-  if (window.ESCALA_SERVIDOR === true || (window.location?.origin==='https://brunoserra123.github.io' &&
-      new URLSearchParams(window.location.search).get('modo')==='online')) return;
+  const online = window.ESCALA_SERVIDOR === true || (window.location?.origin==='https://brunoserra123.github.io' &&
+      new URLSearchParams(window.location.search).get('modo')==='online');
   const chave = 'perpetuo-socorro:escala-mobile:demonstracao:v1:registros';
   const pessoas = [
     'Ana Lima', 'Bruno', 'Clara Alves', 'Davi Reis', 'Elisa Cruz',
     'Felipe Rosa', 'Helena Melo', 'João Dias', 'Lívia Rocha', 'Miguel Sá'
   ];
+  const ficticios = pessoas.filter(n => n !== 'Bruno');
   const dias = [
     'Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira',
     'Quinta-feira', 'Sexta-feira', 'Sábado'
@@ -30,7 +31,6 @@
     const hoje = Object.fromEntries(relogio.formatToParts(new Date()).map(p => [p.type, p.value]));
     // Avança por dias civis de Brasília mesmo quando o dispositivo está em outro fuso.
     const dia = new Date(Date.UTC(+hoje.year, +hoje.month - 1, +hoje.day));
-    const voluntarios = pessoas.filter(n => n !== 'Bruno');
     const horarios = grade();
     const linhas = [];
     for (let d = 0; d < 42; d++, dia.setUTCDate(dia.getUTCDate() + 1)) {
@@ -41,7 +41,7 @@
         if (!d && missa.horario < hoje.hour + ':' + hoje.minute) continue;
         const i = linhas.length;
         const grupo = Array.from({ length: [2, 1, 3, 0][i % 4] },
-          (_, j) => voluntarios[(2 * i + j) % voluntarios.length]);
+          (_, j) => ficticios[(2 * i + j) % ficticios.length]);
         linhas.push({ data, ...missa, acolitos: grupo.join(', ') });
       }
     }
@@ -50,10 +50,12 @@
 
   let persistente = true;
   let memoria = null;
+  let nomesLocais = null;
 
   function salvar(linhas) {
     if (!Array.isArray(linhas)) throw new TypeError('A escala precisa ser uma lista.');
-    memoria = JSON.stringify(linhas);
+    // Após a limpeza, guarde a lista e as inscrições juntas para restaurá-las de uma vez.
+    memoria = JSON.stringify(nomesLocais ? { nomesLocais, linhas } : linhas);
     if (persistente) {
       try { window.localStorage.setItem(chave, memoria); }
       catch { persistente = false; }
@@ -68,17 +70,62 @@
     // Uma lista vazia é uma escolha válida e sobrevive ao recarregamento.
     if (memoria === null) salvar(exemplos());
     try {
-      const linhas = JSON.parse(memoria);
-      if (Array.isArray(linhas)) return linhas;
+      const dados = JSON.parse(memoria);
+      if (Array.isArray(dados)) {
+        nomesLocais = null;
+        return dados;
+      }
+      if (Array.isArray(dados?.linhas) && Array.isArray(dados.nomesLocais)) {
+        nomesLocais = dados.nomesLocais;
+        return dados.linhas;
+      }
     } catch { /* Não substitui dados corrompidos até o próximo salvamento explícito. */ }
     return [];
   }
 
+  function limparExemplos() {
+    const linhas = ler();
+    const reais = new Set(nomesLocais || ['Bruno']);
+    for (const registro of linhas) {
+      const equipe = String(registro.acolitos || '').split(',').map(n => n.trim())
+        .filter(n => n && !ficticios.includes(n));
+      for (const nome of equipe) if (!/vaga aberta/i.test(nome)) reais.add(nome);
+      registro.acolitos = equipe.join(', ');
+      if (registro.funcoes) for (const nome of ficticios) delete registro.funcoes[nome];
+    }
+    nomesLocais = [...reais];
+    salvar(linhas);
+    return linhas;
+  }
+
+  if (online) {
+    // A coordenação pode limpar a apresentação deste aparelho sem carregar ou editar os dados reais.
+    if (window.ESCALA_ONLINE === true) window.demonstracaoLocal = Object.freeze({
+      limpar() {
+        if (!window.escalaRede?.coord) throw Error('Acesso da coordenação.');
+        const linhas=limparExemplos();
+        if(!persistente)throw Error('Este navegador não permitiu salvar a limpeza da demonstração.');
+        return linhas.length;
+      },
+      get disponivel() {
+        if (!window.escalaRede?.coord) return false;
+        try {
+          const entrada=window.localStorage.getItem(chave);
+          return entrada===null||Array.isArray(JSON.parse(entrada));
+        } catch { return false; }
+      }
+    });
+    return;
+  }
   ler();
   window.escalaLocal = Object.freeze({
-    nomes: () => pessoas.slice(),
-    grade, ler, salvar,
-    reset: () => salvar(exemplos()),
+    nomes: () => (nomesLocais || pessoas).slice(),
+    grade, ler, salvar, limparExemplos,
+    reset() {
+      nomesLocais = null;
+      salvar(exemplos());
+    },
+    get temExemplos() { return nomesLocais === null; },
     get persistente() { return persistente; }
   });
 })();
