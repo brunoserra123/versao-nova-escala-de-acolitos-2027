@@ -1,7 +1,6 @@
 // Planilha restrita à coordenação. Os códigos emitidos só existem enquanto a janela está aberta.
 (() => {
 'use strict';
-const normalizar=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 const mostrarFone=s=>!s?'Adicionar número':/^55\d{10,11}$/.test(s)?
   '+'+s.slice(0,2)+' ('+s.slice(2,4)+') '+s.slice(4,-4)+'-'+s.slice(-4):'+'+s;
 const situacao=m=>m.pendente?'Pendente':!m.ativo?'Bloqueado':m.ultimoAcesso?'Já entrou':'Aguardando';
@@ -9,15 +8,27 @@ const ultima=data=>new Date(data).toLocaleDateString('pt-BR',{day:'2-digit',mont
 window.abrirPlanilhaEquipe=function(ctx){
   const {db,modal,body,dialog,button,icon,el,tipoEquipe,abrirWhatsApp,mensagemConvite,autorizado,operar}=ctx;
   if(!autorizado())return;
-  const {ler,telefone}=window.importarEquipe;
+  const {ler,telefone,chaveNome}=window.importarEquipe;
   const gerados=new Map();
+  let refletirFila=null;
   let aberta=true,espera=false,tela=0,termo='',filtro='Todos',posicao=0;
   const ativa=()=>aberta&&modal.open&&autorizado();
   const membro=nome=>db.membros().find(m=>m.nome===nome);
   const codigo=m=>m?.ativo&&gerados.get(m.nome)?.edicao===m.edicao?gerados.get(m.nome)?.valor:'';
-  const nomesAtuais=()=>new Set([db.nome,...db.membros().map(m=>m.nome)].map(n=>n.toLowerCase()));
+  const solicitantes=()=>new Set((db.pedidos?.()||[]).map(p=>chaveNome(p.nome)));
+  function criarValidadorDeNomes(){
+    const atuais=new Set([db.nome,...db.membros().map(m=>m.nome)].map(chaveNome));
+    const pedidos=solicitantes();
+    return nome=>{
+      const chave=chaveNome(nome);
+      if(pedidos.has(chave))return 'Já existe um pedido com este nome. Confira a aba Pedidos.';
+      if(atuais.has(chave))return 'Nome já cadastrado. Se for outra pessoa, acrescente um sobrenome.';
+      return '';
+    };
+  }
   const paragrafo=t=>el('p','explain',t);
   function abrir(titulo,ampla=false){
+    refletirFila=null;
     tela++;
     dialog(titulo);
     modal.className=ampla?'roster-wide':'roster-small';
@@ -141,10 +152,10 @@ window.abrirPlanilhaEquipe=function(ctx){
     if(!pedidos.length)fila.append(el('p','team-empty','Nenhum pedido pendente. Toque em Atualizar para ver os novos pedidos.'));
     else{
       fila.append(el('p','roster-tip','Os pedidos expiram em 7 dias. Em caso de dúvida, confira pessoalmente o número do pedido com a pessoa. Nunca peça o código de acesso.'));
-      const cadastrados=new Map(db.membros().map(m=>[m.nome.toLowerCase(),m]));
+      const cadastrados=new Map(db.membros().map(m=>[chaveNome(m.nome),m]));
       for(const p of pedidos){
-        const nome=p.nome.toLowerCase(),cadastro=cadastrados.get(nome);
-        const conflito=nome===db.nome.toLowerCase()||(cadastro&&!cadastro.pendente);
+        const nome=chaveNome(p.nome),cadastro=cadastrados.get(nome);
+        const conflito=nome===chaveNome(db.nome)||(cadastro&&!cadastro.pendente);
         const cartao=el('article','group-request'),dados=el('div','group-person'),acoesPedido=el('div','group-decide');
         dados.append(el('strong','',p.nome),el('span','',tipoEquipe(p.tipo)+' · '+ultima(p.criado)+' · Pedido nº '+p.ref));
         if(conflito)dados.append(el('small','group-conflict','Nome já cadastrado. Este pedido não pode substituir um acesso existente.'));
@@ -157,6 +168,7 @@ window.abrirPlanilhaEquipe=function(ctx){
       }
     }
     body.append(voltar(),status,...(priorizarPedidos?[fila,compartilhar]:[compartilhar,fila]));
+    refletirFila=()=>grupo('Lista de pedidos atualizada.',true);
   }
   function confirmarPedido(p,aprovar,cadastro){
     abrir(aprovar?'Aprovar pedido?':'Recusar pedido?');
@@ -179,16 +191,18 @@ window.abrirPlanilhaEquipe=function(ctx){
   }
   function adicionar(){
     abrir('Adicionar participante');
+    const validar=criarValidadorDeNomes();
     const nome=campo('input','rosterName','Nome na escala');
     nome.maxLength=60;nome.autocapitalize='words';nome.placeholder='Nome e sobrenome';
     const tipo=campo('select','rosterType','Função');
     tipo.append(new Option('Acólito','acolito'),new Option('Coroinha','coroinha'));tipo.value='acolito';
     const f=campoFone(),nota=aviso();
     body.append(nota,botao('Salvar participante',()=>{
-      const valor=nome.value.trim().normalize('NFC').replace(/ +/g,' ').replace(/’/g,"'");
+      const valor=nome.value.trim().normalize('NFC').replace(/\s+/g,' ').replace(/[‘’]/g,"'");
       if(!/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .'-]{1,59}$/.test(valor)||/vaga aberta|^(constructor|prototype|tostring|hasownproperty)$/i.test(valor))
         return marcarErro(nome,'Digite um nome válido de 2 a 60 caracteres, sem números.',nota);
-      if(nomesAtuais().has(valor.toLowerCase()))return marcarErro(nome,'Este nome já existe. Acrescente um sobrenome.',nota);
+      const erro=validar(valor);
+      if(erro)return marcarErro(nome,erro,nota);
       const numero=telefone(f.value);
       if(numero===null)return marcarErro(f,'Confira o número e o DDD. Para outro país, comece com +.',nota);
       return cadastrar([{nome:valor,tipo:tipo.value,telefone:numero}]);
@@ -226,8 +240,8 @@ window.abrirPlanilhaEquipe=function(ctx){
       let registros;
       try{registros=ler(area.value);}catch(err){nota.textContent=err.message;return;}
       if(!registros.length){nota.textContent='Inclua pelo menos um nome.';return;}
-      const atuais=nomesAtuais();
-      for(const r of registros)if(!r.erro&&atuais.has(r.nome.toLowerCase()))r.erro='Nome já cadastrado.';
+      const validar=criarValidadorDeNomes();
+      for(const r of registros)if(!r.erro)r.erro=validar(r.nome);
       revisar(registros,area.value);
     },'cta'),voltar());
   }
@@ -300,16 +314,18 @@ window.abrirPlanilhaEquipe=function(ctx){
       'Envie os códigos antes de fechar a planilha. Depois, você precisará renová-los para enviar de novo. O endereço do WhatsApp pode ficar no histórico.':
       'Só a coordenação vê esta planilha. Sem número salvo, escolha a conversa no WhatsApp.');
     const pend=el('div','roster-pending');
-    if(temGrupo())body.append(atalhosGrupo());
+    const barraGrupo=el('div');
+    if(temGrupo()){barraGrupo.append(atalhosGrupo());body.append(barraGrupo);}
     body.append(topo,ferramentas,pend,status,ajuda);
     const {tabela,tbody}=grade(['Nome','Função','WhatsApp','Acesso','Código','Envio'],'Participantes da escala');
     const vazio=el('div','roster-empty');
     body.append(vazio);
+    let pedidos=solicitantes();
     function desenhar(){
-      const consulta=normalizar(termo),numeros=termo.replace(/\D/g,'');
+      const consulta=chaveNome(termo),numeros=termo.replace(/\D/g,'');
       const visiveis=membros.filter(m=>(filtro==='Todos'||filtro===situacao(m)||filtro===tipoEquipe(m.tipo))&&
-        (normalizar(m.nome).includes(consulta)||(numeros&&!/[a-z]/.test(consulta)&&m.telefone?.includes(numeros))));
-      const semCodigo=visiveis.filter(m=>m.pendente);
+        (chaveNome(m.nome).includes(consulta)||(numeros&&!/[a-z]/.test(consulta)&&m.telefone?.includes(numeros))));
+      const semCodigo=visiveis.filter(m=>m.pendente&&!pedidos.has(chaveNome(m.nome)));
       pend.replaceChildren();pend.hidden=!semCodigo.length;
       if(semCodigo.length){
         pend.append(el('span','',semCodigo.length===1?'1 pessoa sem código':semCodigo.length+' pessoas sem código'));
@@ -335,7 +351,9 @@ window.abrirPlanilhaEquipe=function(ctx){
         const pronto=!!codigo(m);
         acesso.append(el('span','r-badge '+(m.pendente?'access-pending':!m.ativo?'access-blocked':m.ultimoAcesso?'access-active':'access-issued'),situacao(m)));
         if(m.ativo&&m.ultimoAcesso)acesso.append(el('small','','Último acesso '+ultima(m.ultimoAcesso)));
-        if(m.pendente)cod.append(acao('Gerar código',()=>emitir([m.nome]),'outline'));
+        const temPedido=m.pendente&&pedidos.has(chaveNome(m.nome));
+        if(temPedido)cod.append(acao('Ver pedido',()=>pedidosPrimeiro(),'outline'));
+        else if(m.pendente)cod.append(acao('Gerar código',()=>emitir([m.nome]),'outline'));
         else if(!m.ativo)cod.append(acao('Reativar',()=>alterar(m,'renovar'),'outline'));
         else{
           if(pronto)cod.append(acao('Copiar convite',async()=>{
@@ -366,7 +384,7 @@ window.abrirPlanilhaEquipe=function(ctx){
           },pronto?'r-whats':'outline r-whats r-wait','chat');
           whats.title=pronto?'Enviar convite de '+m.nome:'Renove o código antes de enviar';
           envio.append(whats,retorno,acao('Bloquear',()=>alterar(m,'bloquear'),'roster-link block-link'));
-        }else envio.append(el('small','',m.pendente?'Gere o código':'Sem acesso'));
+        }else envio.append(el('small','',temPedido?'Aguarda aprovação':m.pendente?'Gere o código':'Sem acesso'));
         linha.append(nome,tipo,contato,acesso,cod,envio);tbody.append(linha);
       }
     }
@@ -374,8 +392,17 @@ window.abrirPlanilhaEquipe=function(ctx){
     escolha.onchange=()=>{filtro=escolha.value;posicao=0;desenhar();};
     desenhar();
     if(posicao>0)modal.scrollTop=posicao;
+    refletirFila=()=>{
+      pedidos=solicitantes();
+      if(temGrupo())barraGrupo.replaceChildren(atalhosGrupo());
+      desenhar();
+    };
   }
-  if(ctx.abrirGrupo&&temGrupo())grupo();else lista();
-  return ()=>{aberta=false;gerados.clear();};
+  if(ctx.abrirPedidos&&temGrupo())pedidosPrimeiro();
+  else if(ctx.abrirGrupo&&temGrupo())grupo();
+  else lista();
+  const limpar=()=>{aberta=false;gerados.clear();refletirFila=null;};
+  limpar.atualizarFila=()=>{if(ativa()&&!espera)refletirFila?.();};
+  return limpar;
 };
 })();

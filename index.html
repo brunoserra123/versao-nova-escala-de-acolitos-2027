@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="marca.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="escala.css?v=202712">
+  <link rel="stylesheet" href="escala.css?v=202714">
   <link rel="stylesheet" href="coordenacao.css">
 </head>
 <body>
@@ -26,7 +26,7 @@
       <button id="openRoster" type="button" aria-haspopup="dialog" hidden><i data-icon="table"></i>Planilha<span id="requestBadge" hidden></span></button>
     </nav>
     <div class="endbar" id="endbar" hidden>
-      <button id="profile" aria-haspopup="dialog"><span id="avatar"></span><span id="username">Nome</span><i data-icon="down"></i></button>
+      <button id="profile" aria-haspopup="dialog"><span class="avatar-circle"><span id="avatar"></span><span id="avatarBadge" hidden aria-hidden="true"></span></span><span id="username">Nome</span><i data-icon="down"></i></button>
       <button id="more" class="iconbutton" aria-label="Mais opções" aria-haspopup="dialog"><i data-icon="menu"></i></button>
     </div>
   </div></header>
@@ -90,6 +90,14 @@
       <button id="generateCodes" hidden><i data-icon="people"></i>Gerador de códigos</button>
       <button type="button" id="logout" hidden><i data-icon="logout"></i>Sair</button>
     </div>
+    <section id="adminRequestAlert" class="request-alert" hidden aria-labelledby="adminRequestCount">
+      <div class="alert-bell"><i data-icon="bell"></i></div>
+      <div class="alert-summary">
+        <h2 id="adminRequestCount" role="status" aria-live="polite" aria-atomic="true"></h2>
+        <p>Aguardando sua aprovação</p>
+      </div>
+      <button type="button" id="adminRequestView" aria-haspopup="dialog">Ver pedidos<i data-icon="right"></i></button>
+    </section>
     <section id="adminGroupCard" class="admin-group" hidden aria-labelledby="adminGroupTitle">
       <div class="admin-group-heading">
         <h2 id="adminGroupTitle"><i data-icon="link"></i>Link do grupo</h2>
@@ -139,18 +147,23 @@
     <footer>Paróquia Nossa Senhora do Perpétuo Socorro</footer>
   </main>
   <dialog id="sheet" aria-labelledby="dialogTitle">
-    <div class="sheet-head"><h2 id="dialogTitle"></h2><button id="closeSheet" class="iconbutton" aria-label="Fechar"><i data-icon="close"></i></button></div>
+    <div class="sheet-head"><h2 id="dialogTitle"></h2><span id="sheetRequest" class="request-chip" hidden><i data-icon="bell"></i><span id="sheetRequestCount"></span></span><button id="closeSheet" class="iconbutton" aria-label="Fechar"><i data-icon="close"></i></button></div>
+    <section id="accountAlerts" aria-label="Avisos da coordenação" hidden>
+      <button type="button" class="menu-row" id="accountRequests"><i data-icon="bell"></i><span id="accountRequestLabel">Pedidos de acesso</span><i data-icon="right"></i></button>
+      <button type="button" id="adminRequestSound" class="menu-row" aria-pressed="false" aria-describedby="soundNote" hidden><i data-icon="sound"></i><span id="soundAction">Ativar som</span></button>
+      <p id="soundNote" role="status">Receba um aviso sonoro para cada novo pedido enquanto a escala estiver aberta.</p>
+    </section>
     <div id="sheetBody"></div>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript>Ative o JavaScript no navegador para usar a escala.</noscript>
   <script src="config-escala.js"></script>
-  <script src="rede.js?v=202711"></script>
+  <script src="rede.js?v=202714"></script>
   <script src="dados.js"></script>
   <script src="agenda.js"></script>
   <script src="coordenacao.js?v=202712"></script>
-  <script src="importar-equipe.js?v=202711"></script>
-  <script src="planilha-equipe.js?v=202712"></script>
-  <script src="escala-planilha.js?v=202712"></script>
+  <script src="importar-equipe.js?v=202713"></script>
+  <script src="planilha-equipe.js?v=202714"></script>
+  <script src="escala-planilha.js?v=202714"></script>
 </body>
 </html>

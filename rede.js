@@ -21,7 +21,8 @@
   const base='https://cfkoghqscgbfgfxjduen.supabase.co';
   let estado=null,sessao='';
   function limpar(){estado=null;sessao='';}
-  async function solicitar(acao,body){
+  async function solicitar(acao,body,apenasPedidos=false){
+    const anterior=estado,identidade=sessao;
     const porGoogle=acao==='google'||acao==='disponivel';
     if(porGoogle&&(!online||paginaEquipe))throw Error('Use o código da equipe.');
     if(online&&!sessao&&acao==='estado')return;
@@ -41,6 +42,7 @@
         op.body=JSON.stringify(body);
       }
       const response=await fetch(url,op);
+      if(apenasPedidos&&(anterior!==estado||identidade!==sessao))return false;
       if(response.status===401)limpar();
       const result=await response.json();
       if(!response.ok){
@@ -49,6 +51,13 @@
           result.erro||'Não foi possível confirmar a operação.');
         erro.status=response.status;
         throw erro;
+      }
+      if(apenasPedidos){
+        // Preserve a revisão e os dados que o coordenador está editando.
+        if(anterior!==estado||identidade!==sessao)return false;
+        if(!result.coord||result.nome!==estado.nome||!Array.isArray(result.pedidos))return false;
+        estado.pedidos=result.pedidos;
+        return true;
       }
       if(acao==='disponivel')return result.google===true;
       if(acao==='pedir'){
@@ -122,6 +131,7 @@
     entrar:convite=>solicitar('entrar',{convite}),sair:()=>solicitar('sair',{}),
     retornoGoogle:retorno,entrarGoogle,concluirGoogle,
     atualizar:()=>solicitar('estado'),
+    atualizarPedidos:()=>online&&estado?.coord&&sessao?solicitar('estado',undefined,true):false,
     marcar:(remove,add)=>solicitar('marcar',{tirar:remove.map(s=>s.key),incluir:add.map(s=>s.key),
       versao:estado.versao,nomeEsperado:estado.nome}),
     salvar:equipe,

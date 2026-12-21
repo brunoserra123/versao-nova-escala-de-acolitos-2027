@@ -21,6 +21,32 @@ button[hidden],[hidden]{display:none!important}
 #profile{gap:9px;padding:0 8px;color:var(--green);font-weight:650}
 #profile .ico{width:16px}
 #avatar{display:grid;place-items:center;background:var(--mint);color:var(--accent);width:36px;height:36px;border-radius:50%;font-weight:700}
+.avatar-circle{position:relative;display:block}
+#avatarBadge{position:absolute;top:-7px;right:-7px;min-width:21px;padding:1px 5px;border:2px solid white;border-radius:20px;color:white;background:#b22f25;font-size:.73rem;line-height:1.35;font-weight:750}
+.avatar-circle:has(#avatarBadge:not([hidden])) #avatar{box-shadow:0 0 0 2px #d5752c}
+.request-alert{display:flex;align-items:center;gap:13px;background:#fff3d8;border:1px solid #efc17a;border-radius:16px;padding:13px 16px;margin:0 0 12px;color:#71380e}
+.alert-bell,.request-chip,#adminRequestView{display:inline-flex;align-items:center;justify-content:center}
+.alert-bell{width:43px;height:43px;flex:none;background:#ffe2ab;border-radius:50%;color:#9f430b}
+.alert-bell .ico{width:24px;height:24px}
+.alert-summary{flex:1;min-width:0;line-height:1.4}
+#adminRequestCount{font-size:1.065rem;letter-spacing:-.25px}
+.alert-summary p{margin-top:2px;font-size:.88rem}
+#adminRequestView{padding:8px 12px 8px 15px;background:#92400e;color:white;gap:4px;font-size:.91rem}
+#adminRequestView .ico{width:17px}
+.request-chip{margin-left:auto;gap:4px;font-size:.8rem;background:#ffecce;color:#833908;padding:4px 8px;border-radius:18px;font-weight:700}
+.request-chip .ico{width:16px;height:16px}
+#accountAlerts{margin:15px 20px 2px;padding:4px 14px 13px;background:#f1f8f4;border:1px solid #d5e8df;border-radius:14px}
+#accountAlerts .menu-row{color:var(--green);font-size:.97rem;gap:9px;justify-content:flex-start;width:100%;padding:11px 0}
+#accountAlerts #accountRequests .ico:last-child{margin-left:auto}
+#adminRequestSound[aria-pressed=true]::after{content:'Ligado';color:#126349;background:#d3ecde;padding:3px 9px;font-size:.78rem;margin-left:auto;border-radius:10px}
+#soundNote{color:#48645b;font-size:.86rem;line-height:1.4;margin-top:5px}
+@media(max-width:560px){
+ .request-alert{gap:9px;padding:12px;flex-wrap:wrap}
+ .alert-bell{height:36px;width:36px}
+ #adminRequestCount{font-size:.99rem}
+ .alert-summary p{font-size:.83rem}
+ #adminRequestView{flex-basis:100%;font-size:.88rem}
+}
 .iconbutton{display:inline-grid;place-items:center;min-width:44px;color:var(--green)}
 #more .ico{width:24px;height:24px}
 #tabs{gap:24px;height:100%}

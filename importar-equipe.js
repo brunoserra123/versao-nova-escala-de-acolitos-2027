@@ -2,6 +2,8 @@
 (() => {
 'use strict';
 const chave = valor => valor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const limparNome = nome => String(nome??'').trim().replace(/\s+/g,' ').replace(/[‘’]/g,"'");
+const chaveNome = nome => chave(limparNome(nome));
 const titulos = new Map([
   ['nome','nome'], ['nome completo','nome'], ['nome do participante','nome'],
   ['funcao','tipo'], ['tipo','tipo'],
@@ -88,11 +90,11 @@ function ler(texto){
     }else if(valores.length===2&&/^[+(\d]/.test(funcao)){
       numero=funcao;funcao='';
     }
-    nome=nome.replace(/ +/g,' ').replace(/’/g,"'");
+    nome=limparNome(nome);
     const papel=chave(funcao);
     const tipo=papel==='coroinha'?'coroinha':'acolito';
     const fone=telefone(numero);
-    const id=nome.toLocaleLowerCase('pt-BR');
+    const id=chaveNome(nome);
     if(valores.length>(temCabecalho?cabecalho.length:3))
       erro='Há colunas extras. Confira a linha.';
     else if(!erro){
@@ -108,5 +110,5 @@ function ler(texto){
     return {linha,nome,tipo,telefone:fone||'',erro};
   });
 }
-window.importarEquipe=Object.freeze({ler,telefone});
+window.importarEquipe=Object.freeze({ler,telefone,chaveNome});
 })();

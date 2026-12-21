@@ -52,6 +52,8 @@ let month=startMonth(), filter='weekend', user='Bruno', groups=[],slots=[],mine=
 if(shared)user='';
 else try { const saved=localStorage.getItem(profileKey);if(saved===''||people.includes(saved)) user=saved; } catch {}
 const icons={
+ bell:'M18 8a6 6 0 0 0-12 0c0 6-2.5 7-2.5 9h17C20.5 15 18 14 18 8ZM10 21a3 3 0 0 0 4 0',
+ sound:'M3 9h4l5-4v14l-5-4H3ZM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14',
  link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
  copy:'M9 9h12v12H9zM15 6V3H3v12h3',
  table:'M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM3 9h18M3 15h18M10 9v12',
@@ -95,13 +97,17 @@ function forgetCode(){
 }
 function dialog(title){
   forgetCode();
+  if($('accountAlerts'))$('accountAlerts').hidden=true;
   body.replaceChildren();$('dialogTitle').textContent=title;
   if(!modal.open)modal.showModal();
   modal.scrollTop=0;$('closeSheet').focus({preventScroll:true});
 }
 function close(){if(managing)return;descartarPlanilha();forgetCode();if(modal.open)modal.close();}
 modal.addEventListener('cancel',e=>{if(managing)e.preventDefault();else forgetCode();});
-modal.addEventListener('close',()=>{if(!modal.open){descartarPlanilha();forgetCode();}});
+modal.addEventListener('close',()=>{if(!modal.open){
+  if($('accountAlerts'))$('accountAlerts').hidden=true;
+  descartarPlanilha();forgetCode();
+}});
 $('closeSheet').onclick=close;
 modal.onclick=e=>{if(e.target===modal){
   const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
@@ -126,6 +132,89 @@ function syncNote(message,withRetry=false){
   const status=$('syncStatus');status.hidden=!message;status.replaceChildren();
   if(message)status.append(el('span','',message));
   if(withRetry)status.append(button('Atualizar',()=>sync('estado'),'outline'));
+}
+let pedidosVistos=new Set(),audioPedidos=null,consultandoPedidos=false;
+const adminOnline=()=>online&&!!user&&db.coord;
+const textoSom='Receba um aviso sonoro para cada novo pedido enquanto a escala estiver aberta.';
+function exibirSom(mensagem){
+  const ativo=!!audioPedidos;
+  $('adminRequestSound').setAttribute('aria-pressed',String(ativo));
+  $('soundAction').textContent=ativo?'Desativar som':'Ativar som';
+  $('soundNote').textContent=mensagem||(ativo?'Som ligado nesta sessão. Mantenha a escala aberta para ouvir os avisos.':textoSom);
+}
+function desligarSom(mensagem){
+  const anterior=audioPedidos;
+  audioPedidos=null;
+  anterior?.close?.()?.catch?.(()=>{});
+  exibirSom(mensagem);
+}
+function tocarAviso(){
+  const audio=audioPedidos;
+  if(!adminOnline()||!audio)return;
+  try{
+    for(const [i,hz] of [659,880].entries()){
+      const tom=audio.createOscillator(),volume=audio.createGain(),inicio=audio.currentTime+i*0.16;
+      tom.frequency.value=hz;
+      volume.gain.setValueAtTime(0.0001,inicio);
+      volume.gain.exponentialRampToValueAtTime(0.095,inicio+0.018);
+      volume.gain.exponentialRampToValueAtTime(0.0001,inicio+0.36);
+      tom.connect(volume);volume.connect(audio.destination);
+      tom.start(inicio);tom.stop(inicio+0.38);
+    }
+  }catch{desligarSom('Não foi possível tocar o aviso. Os alertas visuais continuam ativos.');}
+}
+async function alternarSom(){
+  if(!adminOnline()||!modal.open||$('accountAlerts').hidden)return;
+  if(audioPedidos)return desligarSom();
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    const audio=audioPedidos=new Audio();
+    if(audio.state==='suspended')await audio.resume();
+    if(audioPedidos!==audio||!adminOnline())return;
+    exibirSom();tocarAviso();
+  }catch{desligarSom('Este navegador não liberou o som. Os alertas visuais continuam ativos.');}
+}
+function avisarPedidos(){
+  if(!online||!$('adminRequestAlert'))return;
+  const ativo=adminOnline(),pedidos=ativo?db.pedidos?.()||[]:[];
+  const ids=new Set(pedidos.map(p=>p.id)),n=ids.size;
+  const novo=pedidos.some(p=>!pedidosVistos.has(p.id));
+  const mudou=novo||pedidosVistos.size!==n;
+  pedidosVistos=ids;
+  const texto=n===1?'1 pedido de acesso':n+' pedidos de acesso';
+  document.title=(n?'('+n+') ':'')+'Escala do Altar 2027';
+  $('adminRequestAlert').hidden=$('avatarBadge').hidden=$('requestBadge').hidden=$('sheetRequest').hidden=!n;
+  $('adminRequestSound').hidden=!ativo;
+  if(!ativo){
+    $('accountAlerts').hidden=true;
+    if(audioPedidos)desligarSom();
+  }
+  if(n)$('profile').setAttribute('aria-describedby','adminRequestCount');
+  else $('profile').removeAttribute('aria-describedby');
+  $('openRoster').title=n?texto:'Planilha da equipe';
+  $('sheetRequest').setAttribute('aria-label',texto);
+  $('sheetRequest').title=texto;
+  $('avatarBadge').textContent=$('requestBadge').textContent=$('sheetRequestCount').textContent=n?String(n):'';
+  $('accountRequestLabel').textContent='Pedidos de acesso ('+n+')';
+  if(mudou){
+    $('adminRequestCount').textContent=n?texto:'';
+    if(novo){
+      const destaque=$('adminRequestAlert');
+      if(destaque.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        destaque.animate([{boxShadow:'0 0 0 0 #bc560c66'},{boxShadow:'0 0 0 8px #bc560c00'}],{duration:820,iterations:3});
+      tocarAviso();
+    }
+    if(!busy)limparPlanilha?.atualizarFila?.();
+  }
+}
+async function conferirPedidos(){
+  if(consultandoPedidos||!adminOnline()||busy||!db.atualizarPedidos)return;
+  consultandoPedidos=true;
+  try{
+    if(await db.atualizarPedidos()&&adminOnline()&&!busy)avisarPedidos();
+  }catch(err){
+    if(user&&!db.nome&&!busy){updateShared(true);$('loginStatus').textContent=err.message;}
+  }finally{consultandoPedidos=false;}
 }
 function clearSessionView(){
   close();
@@ -155,12 +244,7 @@ function updateShared(signedOut=false){
   $('logout').hidden=!user;
   $('openRoster').hidden=!(online&&user&&db.coord);
   atualizarLinkGrupo();
-  if($('requestBadge')){
-    const n=online&&user&&db.coord?db.pedidos?.().length||0:0;
-    $('requestBadge').hidden=!n;
-    $('requestBadge').textContent=n?String(n):'';
-    $('openRoster').title=n?(n===1?'1 pedido de acesso':n+' pedidos de acesso'):'Planilha da equipe';
-  }
+  avisarPedidos();
   $('goCoord').hidden=$('openRoles').hidden=!db.coord;
   if($('generateCodes'))$('generateCodes').hidden=!(online&&user&&db.coord);
   if(!user)return;
@@ -255,7 +339,7 @@ function prepararPedido(){
   };
   $('joinSend').onclick=async()=>{
     if(tela!=='pedido'||enviando||busy||user||!valido)return;
-    const valor=nome.value.normalize('NFC').trim().replace(/\s+/g,' ').replace(/’/g,"'");
+    const valor=nome.value.normalize('NFC').trim().replace(/\s+/g,' ').replace(/[‘’]/g,"'");
     if(!/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .'-]{1,59}$/.test(valor)||/vaga aberta|^(constructor|prototype|tostring|hasownproperty)$/i.test(valor)){
       status.textContent='Confira o nome e o sobrenome. Use apenas letras, espaços, ponto, apóstrofo ou hífen.';nome.focus();return;
     }
@@ -508,6 +592,7 @@ function sair(){
 function chooseName(){
   if(shared){
     dialog('Minha conta');
+    if(adminOnline())$('accountAlerts').hidden=false;
     body.append(el('p','explain',user+' · '+(db.coord?'Coordenação':'Participante')),
       el('p','explain',online?'Seu código pessoal identifica você na Escala 2027. Para usar outro código, saia desta conta.':'Sua identidade é definida pelo convite. Use outro navegador para testar uma segunda pessoa.'),
       button('Sair desta conta',sair,'outline'));
@@ -581,6 +666,8 @@ function abrirWhatsGrupo(link){
   }catch{return false;}
 }
 if(online&&$('adminGroupCard')){
+  $('adminRequestView').onclick=$('accountRequests').onclick=()=>planilhaEquipe('pedidos');
+  $('adminRequestSound').onclick=alternarSom;
   $('adminGroupManage').onclick=()=>planilhaEquipe('grupo');
   $('adminGroupCopy').onclick=async()=>{
     const link=linkGrupo();
@@ -603,7 +690,7 @@ function planilhaEquipe(inicio){
   descartarPlanilha();
   limparPlanilha=window.abrirPlanilhaEquipe({
     db,modal,body,dialog,button,icon,el,tipoEquipe,abrirWhatsApp,mensagemConvite,
-    linkGrupo,ancoraGrupo,abrirWhatsGrupo,abrirGrupo:inicio==='grupo',
+    linkGrupo,ancoraGrupo,abrirWhatsGrupo,abrirGrupo:inicio==='grupo',abrirPedidos:inicio==='pedidos',
     autorizado:()=>online&&!!user&&db.coord,
     async operar(fn){
       if(!online||!user||!db.coord||busy)throw Error('Atualize a escala e tente novamente.');
@@ -649,11 +736,13 @@ function convites(){
   previa.append(el('span','','Ao entrar, a pessoa verá'),exemplo);
   previa.hidden=true;
   nota.id='nameNote';nota.setAttribute('role','status');nome.setAttribute('aria-describedby','nameNote namePreview');
-  const lerNome=()=>nome.value.normalize('NFC').trim().replace(/ +/g,' ').replace(/’/g,"'");
+  const {chaveNome}=window.importarEquipe;
+  const lerNome=()=>nome.value.normalize('NFC').trim().replace(/\s+/g,' ').replace(/[‘’]/g,"'");
   function erroNome(valor){
-    const mesmo=n=>n.toLocaleLowerCase('pt-BR')===valor.toLocaleLowerCase('pt-BR');
+    const chave=chaveNome(valor),mesmo=n=>chaveNome(n)===chave;
     if(!/^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .'-]{1,59}$/.test(valor)||/vaga aberta|^(constructor|prototype|tostring|hasownproperty)$/i.test(valor))
       return 'Informe um nome de 2 a 60 caracteres, começando por uma letra. Não use números nem “vaga aberta”.';
+    if(db.pedidos?.().some(p=>mesmo(p.nome)))return 'Já existe um pedido com este nome. Confira a aba Pedidos na planilha.';
     if(membros.some(m=>mesmo(m.nome)))
       return 'Esse nome já está na equipe. Selecione a pessoa abaixo para renovar o código ou acrescente outro sobrenome.';
     if(people.some(mesmo))return 'Nome já cadastrado. Acrescente outro sobrenome para diferenciar.';
@@ -686,7 +775,7 @@ function convites(){
   const busca=el('input','field'),lupa=el('div','team-search'),lista=el('div','team-results');
   busca.id='participantSearch';busca.type='search';busca.autocomplete='off';
   busca.placeholder='Buscar participante';busca.setAttribute('aria-label','Buscar participante');
-  const clean=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const clean=chaveNome;
   function filtrar(){
     const termo=clean(busca.value);
     lista.replaceChildren();
@@ -848,7 +937,10 @@ if($('generateCodes'))$('generateCodes').onclick=convites;
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;render();};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;});
 function refresh(){
-  if(document.hidden||document.querySelector('dialog[open]'))return;
+  if(document.hidden||modal.open||document.querySelector('dialog[open]')){
+    if(adminOnline())return conferirPedidos();
+    return;
+  }
   if(shared){if(user&&!busy)sync('estado');return;}
   if(month<A.localNow().slice(0,7))jump(0);else render();
 }
