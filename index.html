@@ -12,8 +12,8 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="marca.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="escala.css?v=202722">
-  <link rel="stylesheet" href="coordenacao.css?v=202722">
+  <link rel="stylesheet" href="escala.css?v=202723">
+  <link rel="stylesheet" href="coordenacao.css?v=202723">
 </head>
 <body>
   <a href="#calendario" class="skip">Ir para os horários</a>
@@ -72,9 +72,10 @@
       <p id="loginStatus" role="status"></p>
       <button type="button" id="joinSwitch" class="quiet full" hidden>Já tenho código</button>
       <div id="accessGoogle" hidden>
-        <span>Coordenação · Conta autorizada</span>
+        <span>Já tem uma conta autorizada?</span>
         <button class="outline" type="button" id="googleLogin" hidden>Entrar com Google</button>
       </div>
+      <a id="groupGoogleHelp" href="?modo=online" hidden>Já vinculei o Google · Ir para o login</a>
       <a id="examplesLink" href="./" hidden>Voltar aos exemplos</a>
     </section>
     <div id="appBody" hidden>
@@ -93,6 +94,12 @@
       <button id="generateCodes" hidden><i data-icon="people"></i>Gerador de códigos</button>
       <button type="button" id="logout" hidden><i data-icon="logout"></i>Sair</button>
     </div>
+    <section id="accountLinkCard" class="google-prompt" aria-label="Vínculo com Google" hidden></section>
+    <button type="button" id="reviewGoogle" aria-haspopup="dialog" hidden>
+      <i data-icon="link"></i>Contas Google
+      <span id="reviewGoogleBadge" role="status" aria-live="polite" aria-atomic="true"></span>
+      <i data-icon="right"></i>
+    </button>
     <section id="adminRequestAlert" class="request-alert" hidden aria-labelledby="adminRequestCount">
       <div class="alert-bell"><i data-icon="bell"></i></div>
       <div class="alert-summary">
@@ -148,7 +155,7 @@
     </div>
     </div>
     <footer>Paróquia Nossa Senhora do Perpétuo Socorro
-      <div class="app-release">Versão <span id="appVersion">2027.22</span></div>
+      <div class="app-release">Versão <span id="appVersion">2027.23</span></div>
     </footer>
   </main>
   <dialog id="updateDialog" aria-labelledby="updateTitle" aria-describedby="updateText updateWarning">
@@ -173,13 +180,13 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript>Ative o JavaScript no navegador para usar a escala.</noscript>
-  <script src="config-escala.js?v=202722"></script>
-  <script src="rede.js?v=202722"></script>
-  <script src="dados.js?v=202722"></script>
-  <script src="agenda.js?v=202722"></script>
-  <script src="coordenacao.js?v=202722"></script>
-  <script src="importar-equipe.js?v=202722"></script>
-  <script src="planilha-equipe.js?v=202722"></script>
-  <script src="escala-planilha.js?v=202722"></script>
+  <script src="config-escala.js?v=202723"></script>
+  <script src="rede.js?v=202723"></script>
+  <script src="dados.js?v=202723"></script>
+  <script src="agenda.js?v=202723"></script>
+  <script src="coordenacao.js?v=202723"></script>
+  <script src="importar-equipe.js?v=202723"></script>
+  <script src="planilha-equipe.js?v=202723"></script>
+  <script src="escala-planilha.js?v=202723"></script>
 </body>
 </html>

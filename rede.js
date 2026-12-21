@@ -52,11 +52,11 @@
   }
   async function solicitar(acao,body,apenasPedidos=false,fundo=false){
     const anterior=estado,identidade=sessao;
-    const porGoogle=acao==='google'||acao==='disponivel';
+    const porGoogle=['google','disponivel','vincular'].includes(acao);
     const exclusao=['solicitar','consultar','validar','excluir','cancelar'].includes(acao);
     if(exclusao&&(!online||paginaEquipe||(acao==='validar'?!retornoEmail||!!estado:!titularGoogle()||!sessao)))
       throw Error('Acesso exclusivo do coordenador pelo Google.');
-    if(porGoogle&&(!online||paginaEquipe))throw Error('Use o código da equipe.');
+    if(porGoogle&&(!online||(params?.get('acesso')==='grupo'&&!sessao)))throw Error('Use o código da equipe.');
     if(online&&!sessao&&acao==='estado')return;
     if(online&&!fundo&&!apenasPedidos)interromperConsulta();
     const inicio=geracao;
@@ -132,7 +132,25 @@
         if(anterior!==estado||identidade!==sessao)return false;
         if(!result.coord||result.nome!==estado.nome||!Array.isArray(result.pedidos))return false;
         estado.pedidos=result.pedidos;
+        if(titularGoogle()&&result.titular===true&&Array.isArray(result.vinculosGoogle))
+          estado.vinculosGoogle=result.vinculosGoogle;
         return true;
+      }
+      if(acao==='iniciarVinculo'){
+        if(anterior!==estado||identidade!==sessao||typeof result.vinculo!=='string'||!/^[a-f0-9]{64}$/.test(result.vinculo))
+          throw Error('Pedido inválido.');
+        return result.vinculo;
+      }
+      if(acao==='vincular'){
+        if(result.enviado!==true)throw Error('Pedido inválido.');
+        return true;
+      }
+      if(['aprovarGoogle','recusarGoogle','removerGoogle'].includes(acao)){
+        if(anterior!==estado||identidade!==sessao||!titularGoogle()||result.titular!==true||
+            result.coord!==true||result.nome!==estado.nome||!Array.isArray(result.vinculosGoogle))
+          throw Error('Atualize a lista de vínculos.');
+        const vinculo=result.vinculosGoogle.find(v=>v.id===body.id);
+        if(acao==='aprovarGoogle'?vinculo?.aprovado!==true:!!vinculo)throw Error('Confira o vínculo.');
       }
       if(acao==='disponivel')return result.google===true;
       if(acao==='pedir'){
@@ -145,10 +163,12 @@
         !result.grade||result.versao==null)throw Error('Resposta inválida.');
       const {sessao:nova,codigo,codigos,...dados}=result;
       if(online&&(acao==='entrar'||acao==='google')){
-        const delegado=result.titular===false&&result.coordenador===true;
-        if(acao==='google'&&(result.coord!==true||(!delegado&&(result.titular!==true||result.coordenador===true))))throw Error('Acesso restrito.');
+        const titular=result.coord===true&&result.titular===true&&result.coordenador!==true;
+        const delegado=result.coord===true&&result.titular===false&&result.coordenador===true;
+        const vinculado=result.coord===false&&result.titular===false&&result.coordenador===false&&result.vinculoGoogle==='aprovado';
+        if(acao==='google'&&!titular&&!delegado&&!vinculado)throw Error('Acesso restrito.');
         if(!/^[a-f0-9]{64}$/.test(nova))throw Error('Sessão inválida.');
-        sessao=nova;googleConfirmado=acao==='google'&&!delegado;
+        sessao=nova;googleConfirmado=acao==='google'&&titular;
       }
       if(acao==='delegar'||(acao==='convidar'&&body.coordenador===true)){
         const alterado=dados.membros?.find(m=>m.nome===body.nome);
@@ -182,8 +202,20 @@
       if(online&&acao==='sair')limpar();
     }
   }
-  async function entrarGoogle(){
-    if(!online||paginaEquipe||estado)throw Error('Acesso exclusivo da coordenação.');
+  const situacaoGoogle=()=>online&&sessao&&estado?.titular===false&&
+    ['disponivel','pendente','aprovado'].includes(estado.vinculoGoogle)?estado.vinculoGoogle:'';
+  const vinculosGoogle=()=>titularGoogle()&&Array.isArray(estado.vinculosGoogle)?estado.vinculosGoogle:[];
+  async function decidirVinculo(acao,id){
+    if(!online||!sessao||!titularGoogle())throw Error('Entre com a conta Google do titular.');
+    const v=vinculosGoogle().find(item=>item.id===id);
+    if(!['aprovarGoogle','recusarGoogle','removerGoogle'].includes(acao)||!v||
+        v.aprovado!==(acao==='removerGoogle'))throw Error('Atualize a lista de vínculos.');
+    return solicitar(acao,{id,versao:estado.versao,nomeEsperado:estado.nome});
+  }
+  async function iniciarGoogle(vincular){
+    const identidade=sessao;
+    if(!online||(vincular?situacaoGoogle()!=='disponivel':params?.get('acesso')==='grupo'||!!estado))
+      throw Error('Confira seu acesso e atualize a escala.');
     if(!await solicitar('disponivel',{}))
       throw Error('O acesso pelo Google ainda aguarda ativação. Use seu código pessoal.');
     try{
@@ -193,9 +225,15 @@
       const desafio=btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
       const consulta=new URLSearchParams({provider:'google',scopes:'openid',prompt:'select_account',redirect_to:site+caminho+'index.html',
         code_challenge:desafio,code_challenge_method:'s256'});
-      window.sessionStorage.setItem(chavePKCE,JSON.stringify({verificador,criado:Date.now()}));
+      if(identidade!==sessao)throw Error('Sessão alterada.');
+      const pedido={verificador,criado:Date.now()};
+      if(vincular){
+        const prova=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+        pedido.vinculo=await solicitar('iniciarVinculo',{desafio:prova,nomeEsperado:estado.nome});
+      }
+      window.sessionStorage.setItem(chavePKCE,JSON.stringify(pedido));
       window.location.assign(base+'/auth/v1/authorize?'+consulta.toString());
-    }catch{throw Error('Abra a escala no navegador do seu celular ou computador e permita o armazenamento da sessão.');}
+    }catch(err){if(err.status||err.incerto)throw err;throw Error('Abra a escala no navegador do seu celular ou computador e permita o armazenamento da sessão.');}
   }
   async function concluirGoogle(){
     const codigo=codigoGoogle;codigoGoogle='';
@@ -208,6 +246,13 @@
     const tempo=Date.now()-pedido?.criado;
     if(!codigo||!/^[a-f0-9]{64}$/.test(pedido?.verificador)||!Number.isFinite(tempo)||tempo<0||tempo>600000)
       throw Error('O login foi cancelado ou expirou. Toque em Entrar com Google para tentar de novo.');
+    if(Object.hasOwn(pedido,'vinculo')){
+      if(typeof pedido.vinculo!=='string'||!/^[0-9a-f]{64}$/.test(pedido.vinculo))throw Error('Inicie o pedido novamente.');
+      await solicitar('vincular',{codigo,verificador:pedido.verificador,vinculo:pedido.vinculo});
+      const aviso=Error('Pedido enviado para aprovação. Continue usando seu código até a liberação do Google.');
+      aviso.vinculoEnviado=true;
+      throw aviso;
+    }
     return solicitar('google',{codigo,verificador:pedido.verificador});
   }
   function equipe(rows,versao,nomeEsperado){
@@ -225,7 +270,9 @@
     get versao(){return estado?.versao;},
     ler:()=>estado?.rows||[],grade:()=>estado?.grade||{},nomes:()=>estado?.nomes||[],
     entrar:convite=>solicitar('entrar',{convite}),sair:()=>solicitar('sair',{}),
-    retornoGoogle:retorno&&!retornoEmail,entrarGoogle,concluirGoogle,
+    retornoGoogle:retorno&&!retornoEmail,entrarGoogle:()=>iniciarGoogle(false),concluirGoogle,
+    get vinculoGoogle(){return situacaoGoogle();},
+    vincularGoogle:()=>iniciarGoogle(true),vinculosGoogle,decidirVinculo,
     get googleConfirmado(){return titularGoogle();},
     get coordenador(){return estado?.coordenador===true&&estado?.coord===true;},
     retornoEmail,

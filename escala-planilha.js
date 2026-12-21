@@ -35,7 +35,9 @@ if(online){
   $('accessTitle').textContent='Escala 2027';
   $('accessText').textContent=orientacao;
   $('inviteLabel').textContent='Código pessoal';
-  $('examplesLink').hidden=$('accessGoogle').hidden=$('googleLogin').hidden=acessoEquipe;
+  $('examplesLink').hidden=acessoEquipe;
+  $('accessGoogle').hidden=$('googleLogin').hidden=acessoGrupo;
+  if($('groupGoogleHelp'))$('groupGoogleHelp').hidden=!acessoGrupo;
 }
 if(!shared&&window.location?.origin==='https://brunoserra123.github.io'){
   $('onlineLink').hidden=false;
@@ -214,7 +216,7 @@ async function conferirPedidos(){
   if(consultandoPedidos||!adminOnline()||busy||!db.atualizarPedidos)return;
   consultandoPedidos=true;
   try{
-    if(await db.atualizarPedidos()&&adminOnline()&&!busy)avisarPedidos();
+    if(await db.atualizarPedidos()&&adminOnline()&&!busy){avisarPedidos();atualizarVinculos();}
   }catch(err){
     if(user&&!db.nome&&!busy){updateShared(true);$('loginStatus').textContent=err.message;}
   }finally{consultandoPedidos=false;}
@@ -248,6 +250,7 @@ function updateShared(signedOut=false){
   $('openRoster').hidden=!(online&&user&&db.coord);
   atualizarLinkGrupo();
   avisarPedidos();
+  atualizarVinculos();
   $('goCoord').hidden=$('openRoles').hidden=!db.coord;
   if($('generateCodes'))$('generateCodes').hidden=!(online&&user&&db.coord);
   if(!user)return;
@@ -262,7 +265,7 @@ function travarEntrada(valor){
   if(!valor)oferecerAoTerminar?.();
 }
 async function entrarGoogle(){
-  if(!online||acessoEquipe||busy||user)return;
+  if(!online||acessoGrupo||busy||user)return;
   travarEntrada(true);
   const aviso=$('loginStatus');
   $('invite').value='';
@@ -303,6 +306,12 @@ async function sync(acao,operacao,msg,confirmou){
     if(online&&acao==='entrar'&&db.coord&&codigo)showPersonalCode(user,codigo,true);
     if(msg&&user)notify(online?msg:msg+' · Confirmado no teste');
   }catch(err){
+    if(acao==='google'&&err.vinculoEnviado){
+      offline=false;updateShared(true);$('invite').value='';
+      $('loginStatus').className='is-info';$('loginStatus').textContent=err.message;
+      return;
+    }
+    if(online)$('loginStatus').className='';
     offline=!online||acao==='estado'||!err.status||err.incerto||err.status===409;
     if(!db.nome||err.status===401||(online&&acao==='sair')){
       if(before||acao==='sair')$('invite').value='';
@@ -322,6 +331,7 @@ async function sync(acao,operacao,msg,confirmou){
   }
 }
 function login(){
+  if(online)$('loginStatus').className='';
   const code=$('invite').value.trim();
   if(!code){$('loginStatus').textContent=online?'Digite seu código pessoal.':'Cole o código do convite para entrar.';return;}
   return sync('entrar',()=>db.entrar(code));
@@ -662,13 +672,162 @@ function sair(){
   if(!shared||!user||busy)return;
   return sync('sair',()=>db.sair());
 }
+// O vínculo acrescenta um método de entrada ao cadastro atual. Só o titular vê os e-mails.
+const titularGoogle=()=>adminOnline()&&db.googleConfirmado;
+const meuVinculo=()=>online&&user&&!db.googleConfirmado?db.vinculoGoogle:'';
+const contasGoogle=()=>titularGoogle()?db.vinculosGoogle?.()||[]:[];
+let dispensadoGoogle='';
+function mostrarVinculo(painel,estado,naConta=false){
+  const descricao=el('div'),acoes=el('div','google-actions');
+  if(estado==='disponivel'){
+    descricao.append(el('strong','','Quer entrar também com o Google?'),
+      el('p','','É opcional. Só o titular da escala verá seu e-mail para aprovar o pedido. Seu código continuará funcionando.'));
+    acoes.append(button('Vincular Google',confirmarVinculo,'cta'));
+  }else if(estado==='pendente'){
+    descricao.append(el('strong','','Vínculo com Google em análise'),
+      el('p','','Você já enviou o pedido. Enquanto aguarda a aprovação do titular, entre com seu código.'));
+  }else if(estado==='aprovado'){
+    descricao.append(el('strong','','Conta Google vinculada'),
+      el('p','','Entre com o Google ou com seu código pessoal. Se quiser desvincular o Google, fale com o titular da escala.'));
+  }
+  if(!naConta)acoes.append(button(estado==='disponivel'?'Agora não':'Entendi',()=>{
+    dispensadoGoogle=estado;painel.hidden=true;
+    if(estado==='disponivel')notify('Você pode vincular o Google em Minha conta.');
+  },'quiet'));
+  painel.replaceChildren(descricao);
+  if(acoes.childElementCount)painel.append(acoes);
+}
+function atualizarRotuloAcesso(rotulo,conta){
+  const {base,original}=rotulo.dataset;
+  const texto=conta?base+(conta.aprovado?' · Código e Google':' · Código · Google pendente'):original;
+  if(rotulo.textContent!==texto)rotulo.textContent=texto;
+}
+function rotuloAcesso(membro,base,tag,classe=''){
+  const original=base+(membro.coordenador?' · '+(membro.acessoGoogle?'Google':'Código'):'');
+  const rotulo=el(tag,classe,original);
+  if(titularGoogle()&&membro.ativo&&!membro.acessoGoogle){
+    Object.assign(rotulo.dataset,{googleMembro:membro.nome,base,original});
+    atualizarRotuloAcesso(rotulo,contasGoogle().find(c=>c.nome===membro.nome));
+  }
+  return rotulo;
+}
+function atualizarVinculos(){
+  const painel=$('accountLinkCard'),fila=$('reviewGoogle');
+  if(!painel||!fila)return;
+  const estado=meuVinculo()||'';
+  painel.hidden=!estado||estado===dispensadoGoogle||estado==='aprovado';
+  if(painel.dataset.estado!==estado){
+    if(estado==='aprovado'&&painel.dataset.estado==='pendente')notify('Vínculo aprovado. Você pode entrar com Google ou código.');
+    painel.dataset.estado=estado;dispensadoGoogle='';
+    if(painel.hidden)painel.replaceChildren();
+    else mostrarVinculo(painel,estado);
+  }
+  fila.hidden=!titularGoogle();
+  const lista=contasGoogle(),n=lista.filter(c=>!c.aprovado).length;
+  if(modal.open&&titularGoogle()){
+    const porNome=new Map(lista.map(c=>[c.nome,c]));
+    for(const rotulo of body.querySelectorAll('[data-google-membro]'))
+      atualizarRotuloAcesso(rotulo,porNome.get(rotulo.dataset.googleMembro));
+  }
+  fila.className=n?'has-pending':'';
+  const texto=fila.hidden?'':n?n+(n===1?' pendente':' pendentes'):
+    lista.length?lista.length+(lista.length===1?' vinculada':' vinculadas'):'Gerenciar';
+  if($('reviewGoogleBadge').textContent!==texto)$('reviewGoogleBadge').textContent=texto;
+}
+function confirmarVinculo(){
+  if(busy||meuVinculo()!=='disponivel')return;
+  dialog('Vincular conta Google?');
+  const enviar=button('Escolher conta Google',async()=>{
+    if(busy||meuVinculo()!=='disponivel')return;
+    travarEntrada(true);managing=true;$('closeSheet').disabled=true;
+    enviar.disabled=true;aviso.className='muted';aviso.textContent='Abrindo o Google…';
+    try{await db.vincularGoogle();}
+    catch(err){
+      if(!db.nome||err.status===401){
+        managing=false;updateShared(true);$('loginStatus').textContent=err.message;
+      }else{
+        aviso.className='coord-error';aviso.textContent=err.message;enviar.disabled=false;
+      }
+    }finally{managing=false;$('closeSheet').disabled=false;travarEntrada(false);}
+  },'cta');
+  const aviso=el('p','muted');aviso.setAttribute('role','status');
+  body.append(el('h3','participant-name',user),
+    el('p','explain','Escolha sua própria conta. O titular da escala receberá seu nome e e-mail para aprovar o vínculo. Sua função e suas missas serão mantidas.'),
+    el('p','delete-warning','Guarde seu código antes de continuar. Você sairá da escala nesta aba e poderá entrar com ele enquanto aguarda a aprovação.'),
+    enviar,button('Cancelar',close,'outline'),aviso);
+}
+function listarVinculos(mensagem=''){
+  if(!titularGoogle()||busy)return;
+  dialog('Contas Google');
+  if(mensagem){
+    const aviso=el('p','google-notice',mensagem);aviso.setAttribute('role','status');body.append(aviso);
+  }
+  body.append(el('p','explain','Confira se cada conta pertence à pessoa indicada. A aprovação mantém o código, a função e o histórico.'));
+  const lista=contasGoogle();
+  for(const aprovado of [false,true]){
+    const itens=lista.filter(c=>c.aprovado===aprovado);
+    if(!itens.length)continue;
+    body.append(el('h3','google-heading',(aprovado?'Contas vinculadas':'Aguardando aprovação')+' ('+itens.length+')'));
+    for(const conta of itens){
+      const linha=el('section','google-entry'),acoes=el('div','google-actions');
+      linha.append(el('strong','',conta.nome),el('p','coord-email-private',conta.email));
+      if(aprovado)acoes.append(button('Remover vínculo',()=>revisarVinculo(conta,'removerGoogle'),'outline red'));
+      else acoes.append(button('Aprovar',()=>revisarVinculo(conta,'aprovarGoogle'),'cta'),
+        button('Recusar',()=>revisarVinculo(conta,'recusarGoogle'),'outline red'));
+      linha.append(acoes);body.append(linha);
+    }
+  }
+  if(!lista.length)body.append(el('p','explain','Ainda não há pedidos ou contas vinculadas.'));
+  body.append(button('Atualizar lista',async()=>{
+    if(!titularGoogle()||busy)return;
+    close();await sync('estado');if(!offline)listarVinculos();
+  },'outline'));
+}
+function revisarVinculo(conta,acao){
+  if(!titularGoogle()||busy)return;
+  const aprovar=acao==='aprovarGoogle',remover=acao==='removerGoogle';
+  const titulo=aprovar?'Aprovar vínculo':remover?'Remover vínculo':'Recusar pedido';
+  const aviso=aprovar?'A pessoa poderá entrar com esta conta Google ou com o código. As permissões atuais serão mantidas.':
+    remover?'As sessões abertas com esta conta Google serão encerradas. O código continuará funcionando. Para impedir as duas formas de entrada, use Bloquear acesso no Gerador de códigos.':
+    'O pedido será recusado. A pessoa continuará usando seu código e poderá enviar outro pedido.';
+  dialog(titulo+'?');
+  body.append(el('h3','participant-name',conta.nome),el('p','coord-email-private',conta.email),
+    el('p',aprovar?'explain':'delete-warning',aviso),
+    button(titulo,async()=>{
+      if(!titularGoogle()||busy)return;
+      if(!contasGoogle().some(c=>c.id===conta.id&&c.email===conta.email&&c.nome===conta.nome&&c.aprovado===remover))
+        return listarVinculos('Este vínculo mudou. Confira a lista antes de continuar.');
+      busy=managing=true;$('closeSheet').disabled=true;
+      const status=el('p','explain','Atualizando o vínculo…');status.setAttribute('role','status');body.replaceChildren(status);
+      try{await db.decidirVinculo(acao,conta.id);}
+      catch(err){
+        managing=false;
+        if(!db.nome||err.status===401){
+          updateShared(true);$('loginStatus').textContent=err.message;
+        }else{
+          body.replaceChildren(el('p','delete-warning',err.message),button('Atualizar escala',async()=>{
+            close();await sync('estado');if(!offline)listarVinculos();
+          },'outline'));
+        }
+        return;
+      }finally{busy=managing=false;$('closeSheet').disabled=false;}
+      offline=false;syncNote('');updateShared();
+      if(!titularGoogle())return close();
+      listarVinculos(aprovar?'Vínculo aprovado.':remover?'Vínculo removido. O código continua válido.':'Pedido recusado.');
+    },aprovar?'cta':'cta destructive'),
+    button('Cancelar',()=>listarVinculos(),'outline'));
+}
 function chooseName(){
   if(shared){
     dialog('Minha conta');
     if(adminOnline())$('accountAlerts').hidden=false;
-    body.append(el('p','explain',user+' · '+(db.coord?'Coordenação':'Participante')),
-      el('p','explain',online?'Seu código pessoal identifica você na Escala 2027. Para usar outro código, saia desta conta.':'Sua identidade é definida pelo convite. Use outro navegador para testar uma segunda pessoa.'),
-      button('Sair desta conta',sair,'outline'));
+    body.append(el('p','explain',user+' · '+(db.coord?'Coordenação':'Participante')));
+    if(titularGoogle())body.append(button('Contas Google',()=>listarVinculos(),'outline roster-shortcut'));
+    else if(meuVinculo()){
+      const painel=el('section','google-prompt');
+      mostrarVinculo(painel,meuVinculo(),true);body.append(painel);
+    }else body.append(el('p','explain',online?'Para usar outra conta, saia da escala primeiro.':'Sua identidade é definida pelo convite. Use outro navegador para testar uma segunda pessoa.'));
+    body.append(button('Sair desta conta',sair,'outline'));
     return;
   }
   dialog('Escolha seu nome');
@@ -920,6 +1079,7 @@ function formaDeAcesso(aoMudar,enviar,googleInicial=false){
     return valor;
   }};
 }
+const avisoTrocaVinculo=' Qualquer pedido ou vínculo Google anterior será removido.';
 function revisarGoogle(seletor,nome,tipo,membro){
   if(!db.googleConfirmado)return;
   const email=seletor.lerEmail();
@@ -929,7 +1089,7 @@ function revisarGoogle(seletor,nome,tipo,membro){
   body.append(el('h3','participant-name',nome),el('p','coord-email-private',email),
     el('p','explain',permissoesCoord),
     el('p','delete-warning','Confira o e-mail. Só essa conta Google poderá entrar como '+nome+'.'+
-      (membro?' O acesso anterior será cancelado e as sessões serão encerradas.':'')),
+      (membro?' O acesso anterior será cancelado e as sessões serão encerradas.'+avisoTrocaVinculo:'')),
     button('Confirmar acesso Google',()=>manageInvitation(membro?'delegar':'convidar',nome,tipo,true,membro?.edicao,email),'cta'),
     button('Voltar',()=>{dialog(titulo);body.append(...anteriores);$('coordenadorEmail')?.focus();},'outline'));
 }
@@ -1023,8 +1183,8 @@ function convites(){
   titulo.append(el('span','',membros.length));
   body.append(button('Planilha da equipe',planilhaEquipe,'outline roster-shortcut'),
     el('p','explain',db.googleConfirmado?
-      'Participantes entram com código. Para escolher Google ou código, marque Coordenador.':
-      'Cadastre o nome como deve aparecer na escala. A pessoa entra só com o código, sem precisar de e-mail.'),novo,titulo);
+      'Quem recebe um código também pode pedir para vincular o Google. Para liberar somente o Google, marque Coordenador e escolha Google.':
+      'Cadastre o nome como deve aparecer na escala. O código permite entrar sem precisar de e-mail.'),novo,titulo);
   if(!membros.length){
     body.append(el('p','muted team-empty','O primeiro cadastro aparecerá aqui.'));
     return;
@@ -1039,8 +1199,8 @@ function convites(){
     for(const membro of membros.filter(m=>clean(m.nome+' '+tipoEquipe(m.tipo)+(m.coordenador?' coordenador':'')).includes(termo))){
       const item=button('',membro.pendente?planilhaEquipe:()=>editInvitation(membro),'menu-row participant');
       const pessoa=el('span','participant-summary');
-      pessoa.append(el('span','',membro.nome),el('span','participant-type',tipoEquipe(membro.tipo)+
-        (membro.coordenador?' · Coordenador · '+(membro.acessoGoogle?'Google':'Código'):'')));
+      pessoa.append(el('span','',membro.nome),rotuloAcesso(membro,tipoEquipe(membro.tipo)+
+        (membro.coordenador?' · Coordenador':''),'span','participant-type'));
       item.append(pessoa,el('small',membro.pendente?'access-pending':membro.ativo?'access-active':'access-blocked',membro.pendente?'Pendente':membro.ativo?'Ativo':'Bloqueado'),icon('right'));
       lista.append(item);
     }
@@ -1057,6 +1217,7 @@ function abrirValidacaoEmail(){
   $('accessText').textContent='Confirme apenas se você pediu a exclusão de um participante na Escala do Altar. Você ainda precisará finalizar na aba da coordenação.';
   $('inviteLabel').hidden=$('invite').hidden=$('googleLogin').hidden=$('accessGoogle').hidden=true;
   $('examplesLink').hidden=true;
+  if($('groupGoogleHelp'))$('groupGoogleHelp').hidden=true;
   $('invite').onkeydown=null;
   confirmar.textContent='Confirmar meu e-mail';
   confirmar.onclick=async()=>{
@@ -1166,7 +1327,7 @@ function escolherAcesso(membro){
     aviso.textContent=manterCodigo?'Este coordenador já usa código. Para renovar, volte e toque em Gerar novo.':
       google?(acessoGoogle?'Digite o novo e-mail. A conta anterior perderá o acesso.':'O código atual será cancelado. A pessoa entrará somente com o Google.'):
       (acessoGoogle?'A conta Google perderá o acesso. ':'O código antigo será cancelado. ')+
-      'As sessões serão encerradas. Envie o novo código em conversa privada.';
+      'As sessões serão encerradas. Envie o novo código em conversa privada.'+avisoTrocaVinculo;
   },salvar,!!acessoGoogle);
   function salvar(){
     if(seletor.google)return revisarGoogle(seletor,nome,tipo,membro);
@@ -1186,7 +1347,7 @@ function editInvitation(membro,mensagem=''){
   function renovar(){
     dialog(ativo?'Renovar código?':'Reativar acesso?');
     body.append(el('p','explain participant-name',ativo?
-      'O código anterior de '+nome+' deixará de funcionar e as sessões abertas serão encerradas.':
+      'O código anterior de '+nome+' deixará de funcionar e as sessões abertas serão encerradas. O vínculo Google já aprovado será mantido. Um pedido pendente será cancelado.':
       nome+' poderá voltar a acessar a escala com o novo código.'),
       button('Gerar novo código',()=>manageInvitation('renovar',nome),'cta'),
       button('Cancelar',()=>editInvitation(membro),'outline'));
@@ -1213,15 +1374,17 @@ function editInvitation(membro,mensagem=''){
   if(ativo&&db.googleConfirmado){
     const conceder=!membro.coordenador;
     const acesso=el('section','coord-access');
-    acesso.append(el('strong','',conceder?'Acesso de participante':'Acesso de coordenador · '+(membro.acessoGoogle?'Google':'Código')),
+    acesso.append(rotuloAcesso(membro,conceder?'Acesso de participante':'Acesso de coordenador','strong'),
       el('p','muted',conceder?'Escolha Google ou código ao conceder acesso à coordenação.':permissoesCoord),
       button(conceder?'Tornar coordenador':'Alterar acesso',()=>escolherAcesso(membro),'outline'));
+    if(!membro.acessoGoogle&&contasGoogle().some(c=>c.nome===nome))
+      acesso.append(button('Contas Google',()=>listarVinculos(),'outline'));
     if(!conceder)acesso.append(button('Retirar coordenação',()=>{
         dialog('Retirar coordenação?');
         body.append(el('h3','participant-name',nome),
           el('p','explain',membro.acessoGoogle?
             'O acesso pelo Google será removido. Você receberá um código para a pessoa entrar como participante.':
-            'A pessoa poderá continuar na escala como participante, com o mesmo código.'),
+            'A pessoa poderá continuar na escala como participante, com o mesmo código.'+avisoTrocaVinculo),
           el('p','delete-warning','As sessões abertas serão encerradas. As inscrições e o histórico serão mantidos.'),
           button('Retirar permissão',()=>manageInvitation('delegar',nome,tipo,false,edicao),'cta'),
           button('Cancelar',()=>editInvitation(membro),'outline'));
@@ -1235,7 +1398,7 @@ function editInvitation(membro,mensagem=''){
       body.append(acoes);
     }
     body.append(button('Bloquear acesso',()=>confirmAction('Bloquear acesso?',
-      nome+' perderá o acesso à escala.'+(membro.coordenador?' A permissão de coordenador será retirada.':'')+' As inscrições anteriores ficarão preservadas.',
+      nome+' perderá o acesso à escala por código e pelo Google.'+(membro.coordenador?' A permissão de coordenador será retirada.':'')+' As inscrições anteriores ficarão preservadas.',
       'Bloquear',()=>manageInvitation('bloquear',nome)),'outline red'));
   }else body.append(button('Reativar com novo código',renovar,'cta'));
   if(db.googleConfirmado)body.append(button('Excluir participante',()=>excluirParticipante(membro,()=>editInvitation(membro)),'outline red delete-member'));
@@ -1373,6 +1536,7 @@ function more(){
   const actions=[['people',shared?'Minha conta':'Trocar de nome',chooseName],['repeat','Repetir horário',repeat]];
   if(!shared||db.coord)actions.push(['settings','Coordenação',()=>coord()],['calendar','Relatório do mês',()=>coord('relatorio')]);
   if(online&&user&&db.coord)actions.push(['table','Planilha da equipe',planilhaEquipe],['people',tituloGerador,convites]);
+  if(titularGoogle())actions.push(['link','Contas Google',()=>listarVinculos()]);
   if(online)actions.push(['repeat','Atualizar escala',()=>{close();return sync('estado',null,'Escala atualizada.');}]);
   if(!shared)actions.push(['download','Usar no celular',install]);
   actions.push(['info',online?'Sobre a Escala 2027':'Sobre esta prévia',about]);
@@ -1390,6 +1554,7 @@ $('openRoles').onclick=()=>coord('funcoes');
 $('openRoster').onclick=planilhaEquipe;
 $('goCoord').onclick=()=>coord();$('demo').onclick=about;
 if($('generateCodes'))$('generateCodes').onclick=convites;
+if($('reviewGoogle'))$('reviewGoogle').onclick=()=>listarVinculos();
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;render();};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;});
 let consultaEscala=null;
@@ -1437,7 +1602,7 @@ if(shared){
   $('login').onclick=login;
   $('logout').onclick=sair;
   $('invite').onkeydown=e=>{if(e.key==='Enter'&&!busy)login();};
-  if(online&&!acessoEquipe)$('googleLogin').onclick=entrarGoogle;
+  if(online&&!acessoGrupo)$('googleLogin').onclick=entrarGoogle;
   if(online&&db.retornoEmail)abrirValidacaoEmail();
   else if(online&&db.retornoGoogle)sync('google',()=>db.concluirGoogle());
   else sync('estado');
