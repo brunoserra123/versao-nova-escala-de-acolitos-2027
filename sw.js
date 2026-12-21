@@ -1,16 +1,17 @@
 'use strict';
 
 // Apenas recursos públicos da prévia estática. Ao trocar os arquivos, altere a versão.
-const VERSAO = 'v202720';
+const VERSAO = 'v202721';
 const raiz = new URL('./', self.location.href);
-const cacheDaPrevia = 'escala-altar-previa:' + encodeURIComponent(raiz.pathname) + ':' + VERSAO;
+const prefixo = 'escala-altar-previa:' + encodeURIComponent(raiz.pathname) + ':';
+const cacheDaPrevia = prefixo + VERSAO;
+const config = new URL('config-escala.js?v=202721', raiz).href;
 const arquivos = [
   'index.html', 'manifest.json', 'marca.svg', 'igreja.webp', 'icon-192.png', 'icon-512.png',
-  'escala.css?v=202720', 'coordenacao.css?v=202720', 'config-escala.js', 'dados.js?v=202720', 'agenda.js?v=202720',
-  'rede.js?v=202720', 'coordenacao.js?v=202720', 'importar-equipe.js?v=202713',
-  'planilha-equipe.js?v=202720','escala-planilha.js?v=202720'
+  'escala.css?v=202721', 'coordenacao.css?v=202721', config, 'dados.js?v=202721', 'agenda.js?v=202721',
+  'rede.js?v=202721', 'coordenacao.js?v=202721', 'importar-equipe.js?v=202721',
+  'planilha-equipe.js?v=202721','escala-planilha.js?v=202721'
 ].map(nome => new URL(nome, raiz).href);
-const config = new URL('config-escala.js', raiz).href;
 const inicio = new URL('index.html', raiz).href;
 let bloqueado = raiz.protocol !== 'https:' || raiz.href !== self.registration.scope;
 
@@ -47,13 +48,20 @@ async function ativar() {
     await self.registration.unregister();
     return;
   }
+  // A versão anterior continua disponível se a instalação da nova falhar.
+  const antigas = (await caches.keys()).filter(nome => {
+    if (!nome.startsWith(prefixo)) return false;
+    const versao = nome.slice(prefixo.length);
+    return /^v\d+$/.test(versao) && Number(versao.slice(1)) < Number(VERSAO.slice(1));
+  });
+  await Promise.all(antigas.map(nome => caches.delete(nome)));
   await self.clients.claim();
 }
 
 async function consultar(pedido, url) {
   let resposta;
   try {
-    resposta = await fetch(pedido);
+    resposta = await fetch(pedido, { cache: 'no-store' });
   } catch (erro) {
     if (bloqueado) throw erro;
     const copia = await caches.match(url, { cacheName: cacheDaPrevia });
@@ -74,6 +82,11 @@ self.addEventListener('fetch', evento => {
   const pedido = evento.request;
   if (bloqueado || pedido.method !== 'GET' || pedido.headers.has('Range')) return;
   const url = pedido.url === raiz.href ? inicio : pedido.url;
-  // Só são elegíveis os endereços públicos exatos desta versão. APIs e outros sites passam direto.
+  // Nunca devolva o HTML da prévia para a escala online ou para o retorno do login.
+  if (pedido.mode === 'navigate' && (url.startsWith(raiz.href + '?') || url.startsWith(inicio + '?'))) {
+    evento.respondWith(fetch(pedido, { cache: 'no-store' }));
+    return;
+  }
+  // Só os recursos públicos exatos desta versão podem usar a cópia offline.
   if (arquivos.includes(url)) evento.respondWith(consultar(pedido, url));
 });

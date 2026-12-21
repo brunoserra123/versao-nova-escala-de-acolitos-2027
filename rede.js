@@ -29,7 +29,28 @@
   let estado=null,sessao='',googleConfirmado=false;
   function limpar(){estado=null;sessao='';googleConfirmado=false;}
   const titularGoogle=()=>googleConfirmado&&estado?.coord===true&&estado?.titular!==false&&estado?.coordenador!==true;
-  async function solicitar(acao,body,apenasPedidos=false){
+  // Uma operação iniciada pela pessoa tem prioridade sobre qualquer consulta automática.
+  let geracao=0,consulta=null;
+  const emEdicao=()=>document.hidden||!!document.querySelector('dialog[open]');
+  function interromperConsulta(){
+    geracao++;
+    consulta?.abort();
+    consulta=null;
+  }
+  async function atualizarFundo(){
+    if(!online||!sessao||consulta||emEdicao())return false;
+    const inicio=geracao;
+    try{
+      return await solicitar('estado',undefined,false,true);
+    }catch(err){
+      // Só uma consulta pode ser repetida. Nunca reenvie uma inscrição.
+      if(!err.incerto||err.status===429)throw err;
+      await new Promise(resolve=>setTimeout(resolve,800));
+      if(inicio!==geracao||!sessao||consulta||emEdicao())return false;
+      return solicitar('estado',undefined,false,true);
+    }
+  }
+  async function solicitar(acao,body,apenasPedidos=false,fundo=false){
     const anterior=estado,identidade=sessao;
     const porGoogle=acao==='google'||acao==='disponivel';
     const exclusao=['solicitar','consultar','validar','excluir','cancelar'].includes(acao);
@@ -37,7 +58,13 @@
       throw Error('Acesso exclusivo do coordenador pelo Google.');
     if(porGoogle&&(!online||paginaEquipe))throw Error('Use o código da equipe.');
     if(online&&!sessao&&acao==='estado')return;
+    if(online&&!fundo&&!apenasPedidos)interromperConsulta();
+    const inicio=geracao;
+    const obsoleta=()=>(apenasPedidos||fundo)&&
+      (inicio!==geracao||anterior!==estado||identidade!==sessao);
     const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000);
+    if(fundo)consulta=ctrl;
+    let recebeu=false;
     try{
       let url='/api/'+acao;
       const op={method:body?'POST':'GET',credentials:'same-origin',mode:'same-origin',
@@ -53,16 +80,21 @@
         op.body=JSON.stringify(body);
       }
       const response=await fetch(url,op);
-      if(apenasPedidos&&(anterior!==estado||identidade!==sessao))return false;
-      if(response.status===401)limpar();
-      const result=await response.json();
+      if(obsoleta())return false;
+      recebeu=true;
+      let result;
+      try{result=await response.json();}
+      catch(erro){if(response.ok)throw erro;}
+      if(obsoleta())return false;
       if(!response.ok){
         const erro=new Error(response.status===409&&!online?
           'Alguém alterou a escala. Feche a janela e atualize antes de tentar novamente.':
-          result.erro||'Não foi possível confirmar a operação.');
+          result?.erro||(response.status===401?'Sessão encerrada. Entre novamente.':'Não foi possível confirmar a operação.'));
         erro.status=response.status;
+        erro.incerto=response.status===408||response.status>=500;
         throw erro;
       }
+      if(fundo&&emEdicao())return false;
       if(acao==='historico'){
         if(anterior!==estado||identidade!==sessao||!estado?.coord||result.nome!==body.nome||!Array.isArray(result.historico))
           throw Error('Confira o nome e atualize a escala.');
@@ -129,11 +161,22 @@
           codigos.some((p,i)=>p.nome!==body.nomes[i]||!/^[a-f0-9]{32}$/.test(p.codigo)))throw Error('Resposta inválida.');
         return codigos;
       }
-      return codigo||'';
+      return fundo?true:codigo||'';
     }catch(err){
+      if(obsoleta())return false;
+      if(err.status===401)limpar();
       if(err.status)throw err;
-      throw Error('Sem confirmação do servidor. Confira a conexão e atualize a escala.');
-    }finally{clearTimeout(timeout);if(online&&acao==='sair')limpar();}
+      const motivo=navigator.onLine===false?'Você está sem conexão.':
+        ctrl.signal.aborted?'O servidor demorou a responder.':
+        recebeu?'A resposta da escala veio incompleta.':'Não foi possível conectar à escala.';
+      const erro=new Error(motivo+' Confira a conexão e atualize a escala.');
+      erro.incerto=true;
+      throw erro;
+    }finally{
+      clearTimeout(timeout);
+      if(consulta===ctrl)consulta=null;
+      if(online&&acao==='sair')limpar();
+    }
   }
   async function entrarGoogle(){
     if(!online||paginaEquipe||estado)throw Error('Acesso exclusivo da coordenação.');
@@ -192,6 +235,7 @@
     cancelarExclusao:pedido=>solicitar('cancelar',{pedido}),
     excluirParticipante:(pedido,nome)=>solicitar('excluir',{pedido,nome}),
     atualizar:()=>solicitar('estado'),
+    atualizarFundo,
     atualizarPedidos:()=>online&&estado?.coord&&sessao?solicitar('estado',undefined,true):false,
     marcar:(remove,add,funcoes)=>solicitar('marcar',{...(online&&funcoes?{funcoes}:{}),tirar:remove.map(s=>s.key),incluir:add.map(s=>s.key),
       versao:estado.versao,nomeEsperado:estado.nome}),

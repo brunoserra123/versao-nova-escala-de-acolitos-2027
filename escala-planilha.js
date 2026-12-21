@@ -134,7 +134,7 @@ function save(rows){if(shared)throw Error('Use o servidor da escala.');db.salvar
 function syncNote(message,withRetry=false){
   const status=$('syncStatus');status.hidden=!message;status.replaceChildren();
   if(message)status.append(el('span','',message));
-  if(withRetry)status.append(button('Atualizar',()=>sync('estado'),'outline'));
+  if(withRetry)status.append(button(online?'Atualizar escala':'Atualizar',()=>sync('estado'),'outline'));
 }
 let pedidosVistos=new Set(),audioPedidos=null,consultandoPedidos=false;
 const adminOnline=()=>online&&!!user&&db.coord;
@@ -272,17 +272,28 @@ async function entrarGoogle(){
   }catch(err){aviso.className='';aviso.textContent=err.message;}
   finally{travarEntrada(false);}
 }
-async function sync(acao,operacao,msg){
+async function sync(acao,operacao,msg,confirmou){
   if(busy)return notify('Aguarde a atualização da escala.');
   travarEntrada(true);
   const before=user;
+  if(acao==='estado'&&user)syncNote('Atualizando a escala…');
   if(acao==='google')$('loginStatus').textContent='Verificando a conta Google…';
   if(acao==='entrar')$('loginStatus').textContent=online?'Validando seu código…':'Validando o convite…';
   if(acao==='sair'){close();syncNote('Saindo da escala…');}
   if(acao==='marcar'||acao==='equipe')syncNote(online?'Salvando na Escala 2027…':'Salvando no servidor de teste…');
   if(acao==='marcar')close();
   try{
-    const codigo=await (operacao?operacao():db.atualizar());
+    let codigo;
+    try{
+      codigo=await (operacao?operacao():db.atualizar());
+    }catch(err){
+      if(!online||acao!=='marcar'||!db.nome||!confirmou||!err.incerto)throw err;
+      // A alteração pode já estar salva. Confira o resultado sem reenviar a ação.
+      syncNote('Conferindo sua alteração na escala…');
+      await db.atualizar();
+      if(db.nome!==before||!confirmou())
+        msg='A alteração ainda não aparece. Confira Minhas missas antes de tentar de novo.';
+    }
     offline=false;syncNote('');
     if(acao==='entrar'||acao==='sair'||before!==db.nome){
       $('invite').value='';$('loginStatus').textContent='';close();
@@ -292,7 +303,7 @@ async function sync(acao,operacao,msg){
     if(online&&acao==='entrar'&&db.coord&&codigo)showPersonalCode(user,codigo,true);
     if(msg&&user)notify(online?msg:msg+' · Confirmado no teste');
   }catch(err){
-    offline=true;
+    offline=!online||acao==='estado'||!err.status||err.incerto||err.status===409;
     if(!db.nome||err.status===401||(online&&acao==='sair')){
       if(before||acao==='sair')$('invite').value='';
       if(acao!=='estado'||err.status!==401||before)$('loginStatus').textContent=err.message;
@@ -300,8 +311,10 @@ async function sync(acao,operacao,msg){
         $('loginStatus').textContent='Você saiu neste aparelho. Não foi possível confirmar a saída no servidor.';
       updateShared(true);
     }else{
-      syncNote(err.message,true);
-      if(acao!=='estado'&&acao!=='equipe'){close();notify(err.message);}
+      const aviso=acao==='marcar'&&err.incerto?
+        'Não foi possível confirmar a alteração. Atualize e confira Minhas missas antes de tentar de novo.':err.message;
+      syncNote(aviso,true);
+      if(acao!=='estado'&&acao!=='equipe'){close();notify(aviso);}
     }
     if(acao==='equipe')throw err;
   }finally{
@@ -422,7 +435,14 @@ function change(remove,add,msg,undoable=true,escolhas){
   if(shared){
     if(busy)return notify('Aguarde a atualização da escala.');
     if(offline){close();return sync('estado',null,'Escala atualizada. Confira e tente de novo');}
-    return sync('marcar',()=>db.marcar(remove,add,escolhas),msg);
+    const confirmou=()=>{
+      const registros=new Map(db.ler().map(r=>[r.data.split('/').reverse().join('-')+' '+r.horario,r]));
+      const inscrito=key=>String(registros.get(key)?.acolitos||'').split(',').some(n=>n.trim()===user);
+      return remove.every(s=>!inscrito(s.key))&&add.every(s=>inscrito(s.key))&&
+        Object.entries(escolhas||{}).every(([key,funcao])=>
+          inscrito(key)&&(registros.get(key).funcoes?.[user]||'')===funcao);
+    };
+    return sync('marcar',()=>db.marcar(remove,add,escolhas),msg,confirmou);
   }
   try{
     const old=db.ler(),next=A.change(old,user,remove,add,undefined,escolhas,db.limiteDiario),priorUser=user;
@@ -1270,17 +1290,44 @@ $('goCoord').onclick=()=>coord();$('demo').onclick=about;
 if($('generateCodes'))$('generateCodes').onclick=convites;
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;render();};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;});
+let consultaEscala=null;
+function atualizarFundo(){
+  if(busy||!user)return;
+  if(!consultaEscala)consultaEscala=consultarEscala().finally(()=>{consultaEscala=null;});
+  return consultaEscala;
+}
+async function consultarEscala(){
+  try{
+    if(!await db.atualizarFundo()||busy||!user)return;
+    offline=false;syncNote('');updateShared();
+    return true;
+  }catch(err){
+    if(busy||!user)return;
+    if(!db.nome||err.status===401){
+      updateShared(true);$('loginStatus').textContent=err.message;
+    }else if(!document.hidden&&!document.querySelector('dialog[open]')){
+      offline=true;
+      syncNote(err.incerto?'Mostrando a última escala recebida. Vamos tentar atualizar de novo.':err.message,true);
+    }
+  }
+}
 function refresh(){
-  if(document.hidden||modal.open||document.querySelector('dialog[open]')){
+  if(document.hidden)return;
+  if(modal.open||document.querySelector('dialog[open]')){
     if(adminOnline())return conferirPedidos();
     return;
   }
+  if(online)return atualizarFundo();
   if(shared){if(user&&!busy)sync('estado');return;}
   people=db.nomes();
   if(user&&!people.includes(user))user='Bruno';
   if(month<A.localNow().slice(0,7))jump(0);else render();
 }
 document.addEventListener('visibilitychange',refresh);
+if(online){
+  window.addEventListener('online',refresh);
+  window.addEventListener('pageshow',e=>{if(e.persisted)refresh();});
+}
 setInterval(refresh,shared?15000:60000);
 if(shared){
   updateShared();
@@ -1296,11 +1343,12 @@ if(shared){
   $('appBody').hidden=$('tabs').hidden=$('endbar').hidden=false;
   window.addEventListener('storage',refresh);
   render();
-  if(!window.ESCALA_PORTATIL&&typeof navigator!=='undefined'&&'serviceWorker' in navigator&&
-     typeof location!=='undefined'&&location.protocol==='https:'){
-    navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
-      .catch(()=>syncNote('Não foi possível preparar o acesso offline. A prévia continua disponível com internet.'));
-  }
+}
+// A navegação online usa a rede. Só a prévia pública tem cópia offline.
+if((online||!shared)&&!window.ESCALA_PORTATIL&&typeof navigator!=='undefined'&&'serviceWorker' in navigator&&
+   typeof location!=='undefined'&&location.protocol==='https:'){
+  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+    .catch(()=>{if(!shared)syncNote('Não foi possível preparar o acesso offline. A prévia continua disponível com internet.');});
 }
 // Esta verificação é independente da sincronização das missas e não envia dados da conta.
 function iniciarVersoes(){
@@ -1312,6 +1360,7 @@ function iniciarVersoes(){
   const endereco=new URL(window.location.href);
   if(endereco.searchParams.get('versao')===atual){
     endereco.searchParams.delete('versao');
+    endereco.searchParams.delete('atualizar');
     window.history.replaceState(null,'',endereco.pathname+endereco.search+endereco.hash);
   }
   const depois=$('updateLater'),agora=$('updateNow'),erro=$('updateError'),aviso=$('updateWarning');
@@ -1362,16 +1411,18 @@ function iniciarVersoes(){
     if(consultando)return;
     consultando=true;
     try{
-      // A consulta automática compartilha a chave de cache de cada minuto no servidor.
-      const marca=manual?Date.now():Math.floor(Date.now()/60000);
-      const dados=await buscar('./versao.json?t='+marca,'json');
+      const dados=await buscar('./versao.json?t='+Date.now(),'json');
       if(numero(dados?.versao)<0)throw Error('Versão inválida');
       if(numero(dados.versao)>numero(atual)){
         indicar(dados.versao);
         oferecer(pedidoManual);
       }else if(dados.versao===atual){
         indicar('');
-        if(pedidoManual)notify('Você já está na versão '+atual+'.');
+        if(pedidoManual){
+          if(!online||!user)notify('Você já está na versão '+atual+'.');
+          else if(ocupado())notify('Termine a operação em andamento e toque em Atualizar.');
+          else if(await atualizarFundo())notify('Escala atualizada · Versão '+atual);
+        }
       }else if(pedidoManual)notify('A nova versão ainda está sendo publicada. Tente novamente em instantes.');
     }catch{
       if(pedidoManual)notify('Não foi possível verificar a versão. Confira a conexão e tente novamente.');
@@ -1389,10 +1440,12 @@ function iniciarVersoes(){
     agora.textContent='Atualizando…';erro.hidden=true;
     try{
       // Confirme a publicação antes de descartar uma sessão que existe apenas nesta aba.
-      const html=await buscar('./index.html?versao='+disponivel,'text');
+      const marca=String(Date.now());
+      const html=await buscar('./index.html?versao='+disponivel+'&atualizar='+marca,'text');
       if(!html.includes('<span id="appVersion">'+disponivel+'</span>'))throw Error('Publicação incompleta');
       const destino=new URL(window.location.href);
       destino.searchParams.set('versao',disponivel);
+      destino.searchParams.set('atualizar',marca);
       window.location.replace(destino.href);
     }catch{
       erro.textContent='Não foi possível abrir a nova versão. Confira a conexão ou tente de novo em instantes.';
