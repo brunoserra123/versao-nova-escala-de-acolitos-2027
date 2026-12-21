@@ -2,6 +2,12 @@
 // As datas continuaram no formato dd/mm/aaaa e os horários no fuso de Brasília.
 (() => {
   'use strict';
+  const funcoesDisponiveis=Object.freeze([
+    'Missal / Livrário', 'Cruz (cruciferário)', 'Ceroferário 1', 'Ceroferário 2',
+    'Turíbulo / Naveta', 'Credência / Lavabo', 'Sineta', 'Auxiliar geral'
+  ]);
+  const limiteDe=row=>Number.isInteger(row?.limite)&&row.limite>0?row.limite:null;
+  const modoDe=row=>['pessoa','hora'].includes(row?.modoFuncoes)?row.modoFuncoes:'coordenacao';
   const weekdays=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
   const pad=n=>String(n).padStart(2,'0');
   const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',
@@ -54,14 +60,15 @@
       const slots=[...times.keys()].sort().map(time=>{
         const row=records.get(time);
         return {key:dateKey(date,time),date,time,day,dayIndex,weekend:[0,6].includes(dayIndex),
-          label:times.get(time),names:people(row),funcoes:row?.funcoes||{}};
+          label:times.get(time),names:people(row),limite:limiteDe(row),modoFuncoes:modoDe(row),
+          funcoes:modoDe(row)==='hora'?{}:row?.funcoes||{}};
       }).filter(s=>s.key>=now);
       if(slots.length) groups.push(slots);
     }
     return groups;
   }
   // Uma troca é gravada junto, sem remover a inscrição se o destino for inválido.
-  function change(rows,user,remove,add,now=localNow()){
+  function change(rows,user,remove,add,now=localNow(),escolhas={}){
     if(!user||[...remove,...add].some(s=>s.key<now))throw Error('Este horário já passou. Atualize a escala.');
     const result=rows.slice();
     for(const slot of [...remove,...add]){
@@ -73,11 +80,23 @@
         if(!names.includes(user))throw Error('Esta missa já foi desmarcada.');
         names.splice(names.indexOf(user),1);
         delete funcoes[user];
-      }else if(!names.includes(user))names.push(user);
+      }else if(!names.includes(user)){
+        const limite=limiteDe(i<0?slot:row);
+        if(limite!==null&&names.length>=limite)throw Error('Esta missa está lotada. Escolha outro horário.');
+        names.push(user);
+      }
       const updated={...row,acolitos:names.join(', '),funcoes};
       if(i<0)result.push(updated);else result[i]=updated;
     }
+    for(const [key,papel] of Object.entries(escolhas)){
+      const i=result.findIndex(r=>rowKey(r)===key),row=result[i];
+      if(key<now||modoDe(row)!=='pessoa'||!people(row).includes(user)||
+        (papel!==''&&!funcoesDisponiveis.includes(papel)))throw Error('Confira se pode escolher sua função nesta missa.');
+      const funcoes={...row.funcoes};
+      if(papel)funcoes[user]=papel;else delete funcoes[user];
+      result[i]={...row,funcoes};
+    }
     return result;
   }
-  window.agenda=Object.freeze({localNow,shift,monthLabel,daysOfMonth,change});
+  window.agenda=Object.freeze({localNow,shift,monthLabel,daysOfMonth,change,funcoesDisponiveis});
 })();

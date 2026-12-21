@@ -27,7 +27,7 @@ dialog.coord-dialog * { box-sizing: border-box; min-width: 0; }
 .coord-dialog :is(h2,h3,p) { margin: 0; font-family: inherit; color: inherit; }
 .coord-dialog h2.coord-titulo { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
 .coord-dialog h3 { font-size: 1rem; font-weight: 700; }
-.coord-dialog :is(button,select,textarea) {
+.coord-dialog :is(button,select,textarea,input) {
   border: 1px solid var(--coord-borda);
   border-radius: 12px;
   box-shadow: none;
@@ -53,8 +53,9 @@ dialog.coord-dialog * { box-sizing: border-box; min-width: 0; }
   white-space: normal;
   touch-action: manipulation;
 }
-.coord-dialog :is(button,select,textarea,summary):focus-visible { outline: 3px solid #458e79; outline-offset: 1px; }
+.coord-dialog :is(button,select,textarea,input,summary):focus-visible { outline: 3px solid #458e79; outline-offset: 1px; }
 .coord-dialog button:disabled { opacity: .54; cursor: default; }
+.coord-dialog select:disabled { opacity: .62; }
 .coord-dialog button:not(:disabled):active { filter: brightness(.93); }
 .coord-dialog select.coord-campo {
   display: block;
@@ -133,6 +134,44 @@ dialog.coord-dialog * { box-sizing: border-box; min-width: 0; }
 .coord-dialog .coord-limpeza { padding-top: 8px; border-top: 1px solid var(--coord-borda); }
 .coord-dialog .coord-limpeza summary { padding: 10px 0; min-height: 44px; cursor: pointer; font-weight: 650; }
 .coord-dialog .coord-limpeza button { margin-top: 10px; width: 100%; }
+.coord-dialog .coord-vagas {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  margin-block: 2px;
+  border: 1px solid var(--coord-borda);
+  border-radius: 16px;
+  background: #f0f8f4;
+}
+.coord-dialog :is(.coord-cabecalho,.coord-maximo) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.coord-dialog .coord-contagem {
+  color: var(--coord-verde);
+  font-size: .9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.coord-dialog .coord-opcoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: white;
+  border: 1px solid var(--coord-borda);
+  border-radius: 14px;
+}
+.coord-dialog .coord-opcoes button { border: 0; padding: 8px 4px; border-radius: 10px; }
+.coord-dialog .coord-opcoes button[aria-pressed=true] { background: var(--coord-verde); color: white; }
+.coord-dialog .coord-maximo { font-weight: 600; font-size: .92rem; }
+.coord-dialog input.coord-numero { width: 9rem; max-width: 100%; font-size: 1rem; padding: 8px 10px; }
+.coord-dialog input.coord-numero[aria-invalid=true] { border-color: #ad4941; }
+.coord-dialog .coord-erro { color: #923830; font-size: .9rem; }
+.coord-dialog .coord-erro:empty { display: none; }
 .coord-dialog .coord-pessoa, .coord-dialog .coord-incluir {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -140,7 +179,14 @@ dialog.coord-dialog * { box-sizing: border-box; min-width: 0; }
   gap: 0 8px;
 }
 .coord-dialog .coord-pessoa strong { overflow-wrap: anywhere; font-weight: 600; }
-.coord-dialog .coord-pessoa select { grid-column: 1 / -1; }
+.coord-dialog .coord-funcao {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 5px;
+  color: #496359;
+  font-size: .88rem;
+}
+.coord-dialog .coord-funcao select { font-size: 1rem; }
 .coord-dialog .coord-lista { margin-top: 6px; }
 .coord-dialog .coord-incluir { padding: 12px 0; border-block: 1px solid var(--coord-borda); }
 .coord-dialog .coord-incluir button { color: var(--coord-verde); background: #e5f4ec; border-color: #e5f4ec; }

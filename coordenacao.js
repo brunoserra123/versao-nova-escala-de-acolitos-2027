@@ -1,6 +1,6 @@
 'use strict';
 
-// Coordenação da prévia. As funções acompanham a linha da missa em cada modo de teste.
+// A equipe, as vagas e a escolha das funções pertencem a uma única missa.
 (() => {
   const funcoes = [
     'Missal / Livrário', 'Cruz (cruciferário)', 'Ceroferário 1', 'Ceroferário 2',
@@ -11,6 +11,20 @@
     .map(n => n.trim()).filter(n => n && !/vaga aberta/i.test(n)))];
   const horario = slot => slot.day + ', ' + slot.date.slice(0, 5) + ' às ' + slot.time;
   const linha = (n, singular, plural) => n + ' ' + (n === 1 ? singular : plural);
+  const inscritos = n => linha(n, 'inscrito', 'inscritos');
+  const ocupacao = (n, limite) => limite
+    ? n + ' de ' + limite + (n >= limite ? ' · Lotada' : '') : inscritos(n);
+  const maximo = 2147483647;
+  const modos = [
+    ['coordenacao', 'Só a coordenação'],
+    ['pessoa', 'Cada pessoa escolhe'],
+    ['hora', 'Decidir na hora']
+  ];
+  const orientacoes = {
+    coordenacao: 'Você pode definir as funções agora ou deixá-las em aberto.',
+    pessoa: 'Cada participante pode escolher a própria função ou decidir na hora.',
+    hora: 'As funções serão combinadas na missa. As escolhas anteriores ficam guardadas.'
+  };
 
   function elemento(tag, classe, texto) {
     const el = document.createElement(tag);
@@ -116,7 +130,7 @@
     function descartar(prosseguir) {
       if (salvando) return;
       if (!alterado) return prosseguir();
-      confirmar('Há alterações na equipe que ainda não foram salvas. Quer descartá-las?',
+      confirmar('Há alterações nesta missa que ainda não foram salvas. Quer descartá-las?',
         'Descartar', () => { alterado = false; prosseguir(); });
     }
 
@@ -134,7 +148,9 @@
       status.textContent = online ? 'Salvando na Escala 2027…' : compartilhada ? 'Salvando no teste compartilhado…' : 'Salvando…';
       try {
         const envio = ctx.salvar(novas);
-        if (typeof envio?.then === 'function') await envio;
+        const salvas = typeof envio?.then === 'function' ? await envio : envio;
+        // A próxima edição deve partir da mesma versão e das mesmas linhas recebidas da rede.
+        rows = Array.isArray(salvas) ? salvas.slice() : novas;
       } catch (erro) {
         conflito = Number(erro?.status ?? erro?.code) === 409;
         const motivo = erro?.message || (conflito ? 'A escala foi alterada.' : 'Não foi possível salvar. Tente novamente.');
@@ -146,7 +162,6 @@
         bloquearEnvio(false);
         if (conflito) fechar.focus();
       }
-      rows = novas;
       alterado = false;
       exibir(aba);
       status.textContent = mensagem;
@@ -196,11 +211,12 @@
       }
       const proximas = ctx.slots.slice(0, 4);
       corpo.append(elemento('h3', '', 'Próximas missas'));
-      const porMissa = new Map(rows.map(r => [chave(r), equipe(r)]));
+      const porMissa = new Map(rows.map(r => [chave(r), r]));
       for (const s of proximas) {
-        const num = (porMissa.get(s.key) || []).length;
+        const row = porMissa.get(s.key);
+        const num = row ? equipe(row).length : 0;
         const b = botao(horario(s), () => { slot = s; exibir('funcoes'); }, 'missa');
-        b.append(elemento('span', '', num ? linha(num, 'inscrito', 'inscritos') : 'Sem equipe'));
+        b.append(elemento('span', '', num || row?.limite ? ocupacao(num, row.limite) : 'Sem equipe'));
         corpo.append(b);
       }
       if (proximas.length) {
@@ -247,66 +263,157 @@
       const idx = rows.findIndex(r => chave(r) === slot.key);
       const atual = rows[idx] || { data: slot.date, horario: slot.time, observacao: slot.label || '', acolitos: '' };
       const pessoas = new Map(equipe(atual).map(n => [n, atual.funcoes?.[n] || '']));
+      // O servidor de teste compartilhado só persiste a equipe e as funções.
+      const configuravel = online || !compartilhada;
+      let limitado = configuravel && atual.limite != null;
+      const vagas = elemento('section', 'vagas');
+      const cabecalho = elemento('div', 'cabecalho');
+      const contagem = elemento('span', 'contagem');
+      contagem.setAttribute('aria-live', 'polite');
+      cabecalho.append(elemento('h3', '', 'Vagas da missa'), contagem);
+      const opcoes = elemento('div', 'opcoes');
+      opcoes.setAttribute('role', 'group');
+      opcoes.setAttribute('aria-label', 'Vagas da missa');
+      const semLimite = botao('Sem limite', () => limitar(false));
+      const comLimite = botao('Limitar vagas', () => limitar(true));
+      opcoes.append(semLimite, comLimite);
+      const rotulo = elemento('label', 'maximo', 'Máximo de pessoas');
+      const campoLimite = elemento('input', 'numero');
+      campoLimite.type = 'number';
+      campoLimite.inputMode = 'numeric';
+      campoLimite.min = '1';
+      campoLimite.max = String(maximo);
+      campoLimite.step = '1';
+      campoLimite.id = 'coordLimite';
+      campoLimite.setAttribute('aria-label', 'Máximo de pessoas');
+      campoLimite.setAttribute('aria-describedby', 'coordErroLimite');
+      campoLimite.value = limitado ? String(atual.limite) : '';
+      campoLimite.oninput = mudou;
+      rotulo.append(campoLimite);
+      const erro = elemento('p', 'erro');
+      erro.id = 'coordErroLimite';
+      erro.setAttribute('role', 'alert');
+      vagas.append(cabecalho, opcoes, rotulo, erro);
+
+      const pergunta = 'Quem define as funções?';
+      const modo = seletor(pergunta, modos, configuravel && modos.some(([id]) => id === atual.modoFuncoes)
+        ? atual.modoFuncoes : 'coordenacao');
+      const dica = elemento('p', 'nota');
+      dica.id = 'coordDicaFuncoes';
+      modo.setAttribute('aria-describedby', dica.id);
+      modo.onchange = () => { mudou(); redesenhar(); };
+      const naHora = () => modo.value === 'hora';
+      let nome, adicionar;
       const lista = elemento('div', 'lista');
       const acoes = elemento('div', 'acoes');
       const sugerir = botao('Sugerir funções', () => {
+        if (naHora()) return;
         const livres = funcoes.filter(f => ![...pessoas.values()].includes(f));
         for (const [n, f] of pessoas) if (!f) pessoas.set(n, livres.shift() || 'Auxiliar geral');
         mudou();
         redesenhar();
       });
       const gravar = botao('Salvar equipe', () => {
+        if (!alterado || !validar()) return;
         const registro = { ...atual, acolitos: [...pessoas.keys()].join(', '),
           funcoes: Object.fromEntries([...pessoas].filter(([, f]) => f)) };
+        if (configuravel) {
+          registro.limite = limite();
+          registro.modoFuncoes = modo.value;
+        }
         const novas = rows.slice();
         novas[idx < 0 ? novas.length : idx] = registro;
         return salvar(novas, 'funcoes', online ? 'Equipe salva na Escala 2027.' : compartilhada ? 'Equipe salva no teste compartilhado.' : 'Equipe salva nesta simulação.');
       }, 'principal');
       const compartilhar = botao('Copiar equipe para WhatsApp', () => {
-        copiar('*Funções da missa*\n' + horario(slot) + ' · ' + ctx.mes + '\n\n' +
-          [...pessoas].map(([nome, f]) => '• ' + nome + ' — ' + (f || 'A definir')).join('\n'));
+        const titulo = naHora() ? '*Equipe da missa*' : '*Funções da missa*';
+        copiar(titulo + '\n' + horario(slot) + ' · ' + ctx.mes + '\n\n' +
+          [...pessoas].map(([nome, f]) => '• ' + nome + (naHora() ? '' : ' — ' + (f || 'A definir'))).join('\n') +
+          (naHora() ? '\n\nAs funções serão combinadas na missa.' : ''));
       });
       acoes.append(sugerir, gravar);
-      corpo.append(elemento('h3', '', 'Missa'), escolher, lista, acoes, compartilhar);
+      corpo.append(elemento('h3', '', 'Missa'), escolher);
+      if (configuravel) corpo.append(vagas, elemento('h3', '', pergunta), modo, dica);
+      corpo.append(lista, acoes, compartilhar);
+
+      function limitar(ativo) {
+        if (limitado === ativo) return;
+        limitado = ativo;
+        mudou();
+        if (ativo) campoLimite.focus();
+      }
+
+      function limite() {
+        return limitado ? Number(campoLimite.value) : null;
+      }
+
+      function validar() {
+        const total = limite();
+        const inteiro = /^\d+$/.test(campoLimite.value) && total >= 1 && total <= maximo;
+        let aviso = '';
+        if (limitado && !inteiro) aviso = 'Informe um número inteiro de 1 a ' + maximo + '.';
+        else if (limitado && total < pessoas.size)
+          aviso = 'Já há ' + inscritos(pessoas.size) + '. Aumente o limite ou ajuste a equipe.';
+        semLimite.setAttribute('aria-pressed', String(!limitado));
+        comLimite.setAttribute('aria-pressed', String(limitado));
+        rotulo.hidden = campoLimite.disabled = !limitado;
+        campoLimite.required = limitado;
+        campoLimite.setAttribute('aria-invalid', String(!!aviso));
+        erro.textContent = aviso;
+        contagem.textContent = ocupacao(pessoas.size, aviso ? null : total);
+        gravar.disabled = !alterado || !!aviso;
+        sugerir.disabled = naHora() || ![...pessoas.values()].includes('');
+        if (nome) {
+          nome.disabled = !!aviso || (limitado && pessoas.size >= total);
+          adicionar.disabled = nome.disabled || !nome.value;
+        }
+        return !aviso;
+      }
 
       function mudou() {
         ++versaoAviso;
         alterado = true;
         status.textContent = 'Salve a equipe para confirmar as alterações.';
-        gravar.disabled = false;
-        sugerir.disabled = ![...pessoas.values()].includes('');
+        validar();
       }
 
       function redesenhar() {
+        dica.textContent = orientacoes[modo.value];
         lista.replaceChildren(elemento('h3', '', 'Equipe da missa'));
         if (!pessoas.size) lista.append(elemento('p', 'nota', 'Ninguém se inscreveu nesta missa.'));
         for (const [n, funcao] of pessoas) {
           const bloco = elemento('div', 'pessoa');
           const remover = botao('Remover', () => { pessoas.delete(n); mudou(); redesenhar(); }, 'retirar');
           remover.setAttribute('aria-label', 'Remover ' + n + ' desta missa');
-          const campo = seletor('Função de ' + n, [['', 'A definir'], ...funcoes.map(f => [f, f])], funcao);
-          campo.onchange = () => { pessoas.set(n, campo.value); mudou(); };
-          bloco.append(elemento('strong', '', n), remover, campo);
+          const rotulo = elemento('label', 'funcao', 'Função (opcional)');
+          const campo = seletor('Função de ' + n, [['', 'A definir'], ...funcoes.map(f => [f, f])], naHora() ? '' : funcao);
+          campo.disabled = naHora();
+          campo.onchange = () => {
+            if (naHora()) return;
+            pessoas.set(n, campo.value);
+            mudou();
+          };
+          rotulo.append(campo);
+          bloco.append(elemento('strong', '', n), remover, rotulo);
           lista.append(bloco);
         }
         const disponiveis = ctx.nomes.filter(n => !pessoas.has(n));
+        nome = adicionar = null;
         if (disponiveis.length) {
           const incluir = elemento('div', 'incluir');
-          const nome = seletor('Quem incluir na equipe', [['', 'Escolha um nome'],
+          nome = seletor('Quem incluir na equipe', [['', 'Escolha um nome'],
             ...disponiveis.map(n => [n, n])], '');
-          const adicionar = botao('Adicionar', () => {
-            if (!nome.value) return;
+          adicionar = botao('Adicionar', () => {
+            if (!validar() || adicionar.disabled) return;
             pessoas.set(nome.value, '');
             mudou();
             redesenhar();
           });
-          adicionar.disabled = true;
-          nome.onchange = () => { adicionar.disabled = !nome.value; };
+          nome.onchange = validar;
           incluir.append(nome, adicionar);
           lista.append(incluir);
         }
-        gravar.disabled = !alterado;
-        sugerir.disabled = ![...pessoas.values()].includes('');
+        validar();
         compartilhar.disabled = !pessoas.size;
       }
       redesenhar();

@@ -180,7 +180,7 @@
     excluirParticipante:(pedido,nome)=>solicitar('excluir',{pedido,nome}),
     atualizar:()=>solicitar('estado'),
     atualizarPedidos:()=>online&&estado?.coord&&sessao?solicitar('estado',undefined,true):false,
-    marcar:(remove,add)=>solicitar('marcar',{tirar:remove.map(s=>s.key),incluir:add.map(s=>s.key),
+    marcar:(remove,add,funcoes)=>solicitar('marcar',{...(online&&funcoes?{funcoes}:{}),tirar:remove.map(s=>s.key),incluir:add.map(s=>s.key),
       versao:estado.versao,nomeEsperado:estado.nome}),
     salvar:equipe,
     membros:()=>estado?.membros||[],

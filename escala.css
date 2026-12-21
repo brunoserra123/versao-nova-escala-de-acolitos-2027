@@ -627,3 +627,13 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
 #sheet .cta.destructive{background:#983e2f;color:white}
 .roster-grid .r-send .delete-member{display:block;width:100%;grid-column:1/-1;margin:0;line-height:1.22;font-weight:550}
 @media(max-width:970px){.roster-grid .r-send-active .delete-member{grid-column:1/-1}}
+
+/* A marcação de quem já ocupa uma vaga continua acessível. */
+.slot:disabled,.slot:disabled:hover{background:#f7f5f1;border-color:#e2dad0;color:#68594b;opacity:1}
+.slot:disabled .slot-sub{color:#88451f;font-weight:650}
+.role-hint{margin:10px 0 18px;line-height:1.45}
+#sheetBody .choice-actions button:first-child:nth-last-child(4){color:#124d40;background:#e9f5ee}
+@media(max-width:500px){
+  #sheetBody .choice-actions:has(>button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+  #sheetBody .choice-actions:has(>button:nth-child(4)) button{width:100%;min-height:42px}
+}

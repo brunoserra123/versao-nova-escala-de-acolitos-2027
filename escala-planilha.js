@@ -392,15 +392,35 @@ function prepararPedido(){
   };
   abrir(valido?'pedido':'entrar');
 }
-function change(remove,add,msg,undoable=true){
+const lotada=s=>s.limite!=null&&s.names.length>=s.limite;
+const ocupacao=s=>s.limite==null?'Sem limite':s.names.length+' de '+s.limite+(lotada(s)?' · Lotada':'');
+function campoFuncao(s){
+  const sel=el('select','field');sel.id='minhaFuncao';
+  const label=el('label','fieldlabel','Função (opcional)');label.htmlFor=sel.id;
+  sel.append(new Option('Decidir na hora',''));
+  for(const f of A.funcoesDisponiveis)sel.append(new Option(f,f));
+  sel.value=s.funcoes[user]||'';
+  body.append(label,sel,el('p','muted role-hint','Você pode alterar sua escolha em Minhas missas.'));
+  return sel;
+}
+function minhaFuncao(s,editar=false){
+  dialog('Função (opcional)');
+  body.append(el('p','explain',when(s)+' · '+ocupacao(s)));
+  const sel=campoFuncao(s);
+  body.append(button(editar?'Salvar função':'Marcar missa',()=>change([],editar?[]:[s],
+    editar?'Função atualizada.':'Missa marcada · '+s.date.slice(0,5)+' às '+s.time,true,{[s.key]:sel.value}),'cta'),
+    button('Voltar',editar?openMine:close,'outline'));
+}
+function change(remove,add,msg,undoable=true,escolhas){
+  if(add.some(lotada))return notify('Esta missa está lotada. Escolha outro horário.');
   if(!user)return chooseName();
   if(shared){
     if(busy)return notify('Aguarde a atualização da escala.');
     if(offline){close();return sync('estado',null,'Escala atualizada. Confira e tente de novo');}
-    return sync('marcar',()=>db.marcar(remove,add),msg);
+    return sync('marcar',()=>db.marcar(remove,add,escolhas),msg);
   }
   try{
-    const old=db.ler(),next=A.change(old,user,remove,add),priorUser=user;
+    const old=db.ler(),next=A.change(old,user,remove,add,undefined,escolhas),priorUser=user;
     save(next);close();
     notify(msg,undoable?()=>{
       if(user!==priorUser||JSON.stringify(db.ler())!==JSON.stringify(next))return notify('A escala mudou. Confira suas missas.');
@@ -411,6 +431,8 @@ function change(remove,add,msg,undoable=true){
 function toggle(s){
   if(!user)return chooseName();
   if(selected(s))return confirmAction('Desmarcar missa?',when(s)+(s.funcoes[user]?' · '+s.funcoes[user]:''),'Desmarcar',()=>change([s],[],'Missa desmarcada.'));
+  if(lotada(s))return notify('Esta missa está lotada. Escolha outro horário.');
+  if(s.modoFuncoes==='pessoa')return minhaFuncao(s);
   return change([],[s],'Missa marcada · '+s.date.slice(0,5)+' às '+s.time);
 }
 function dayCard(group){
@@ -424,9 +446,14 @@ function dayCard(group){
   for(const s of group){
     const checked=selected(s),b=button('',()=>toggle(s),'slot');
     b.setAttribute('aria-pressed',String(checked));b.dataset.slot=s.key;
-    b.setAttribute('aria-label',when(s)+(checked?', marcada':', disponível')+', '+serverCount(s.names.length));
-    const line=el('span','time');line.append(el('strong','',s.time),icon(checked?'check':'plus'));
-    b.append(line,el('span','slot-sub',s.label||(checked?'Marcada':s.names.length?serverCount(s.names.length):'Sem equipe')));
+    const cheia=lotada(s),vagas=ocupacao(s);
+    b.disabled=cheia&&!checked;
+    const resumo=s.limite!=null?vagas:s.label||(checked?'Marcada':s.names.length?serverCount(s.names.length):'Sem equipe');
+    b.setAttribute('aria-label',when(s)+(checked?', marcada':cheia?'':', disponível')+', '+(s.limite!=null?vagas:serverCount(s.names.length)));
+    const line=el('span','time');line.append(el('strong','',s.time));
+    if(!b.disabled)line.append(icon(checked?'check':'plus'));
+    b.append(line,el('span','slot-sub',resumo));
+    if(s.limite!=null&&s.label)b.append(el('span','slot-sub',s.label));
     grid.append(b);
   }
   return card;
@@ -435,9 +462,11 @@ function choiceRow(s,full){
   const item=el('div','choice'),info=el('div','choice-info');
   info.append(el('strong','',s.day),el('span','',s.time+(s.label?' · '+s.label:'')));
   if(s.funcoes[user])info.append(el('small','',s.funcoes[user]));
+  else if(s.modoFuncoes!=='coordenacao')info.append(el('small','','Decidir na hora'));
   item.append(dateTile(s),info);
   if(full){
     const acts=el('div','choice-actions');
+    if(s.modoFuncoes==='pessoa')acts.append(button('Minha função',()=>minhaFuncao(s,true),'outline'));
     acts.append(button('Trocar',()=>swap(s),'outline'),button('Pedir troca',()=>requestSwap(s),'outline'),
       button('Desmarcar',()=>toggle(s),'quiet red'));
     item.append(acts);
@@ -482,7 +511,7 @@ function showNext(rows,now){
   const s=(ref===month?slots:A.daysOfMonth(ref,grade,rows,now).flat()).find(s=>s.key===key);
   if(!s)return;
   const info=el('div','next-info');
-  info.append(el('span','','Sua próxima missa'),el('strong','',when(s)),el('small','',s.funcoes[user]||'Função a definir'));
+  info.append(el('span','','Sua próxima missa'),el('strong','',when(s)),el('small','',s.funcoes[user]||(s.modoFuncoes==='coordenacao'?'Função a definir':'Decidir na hora')));
   const manage=button('Ver detalhes',()=>{month=ref;render();openMine();},'outline');
   box.append(dateTile(s),info,manage);
   box.hidden=false;
@@ -530,6 +559,8 @@ function showTeam(group){
     const row=el('div','team-entry'), top=el('div','row');top.append(el('strong','',slot.time));
     if(!shared||db.coord)top.append(button('Funções',()=>coord('funcoes',slot.key),'quiet'));
     row.append(top);
+    const modo=slot.modoFuncoes==='hora'?'Funções na hora':slot.modoFuncoes==='pessoa'?'Cada pessoa escolhe':'Funções pela coordenação';
+    row.append(el('small','muted',ocupacao(slot)+' · '+modo));
     if(!slot.names.length)row.append(el('p','muted','Ninguém se marcou ainda.'));
     for(const n of slot.names)row.append(el('p',n===user?'me':'',n+(n===user?' (você)':'')+(slot.funcoes[n]?' · '+slot.funcoes[n]:'')));
     body.append(row);
@@ -547,14 +578,17 @@ function openMine(){
 function swap(s){
   dialog('Trocar horário');
   body.append(el('p','explain','Você marcou '+when(s).toLowerCase()+'. Escolha outra missa deste mês.'));
-  const available=groups.map(g=>g.filter(slot=>!selected(slot))).filter(g=>g.length);
+  const available=groups.map(g=>g.filter(slot=>!selected(slot)&&!lotada(slot))).filter(g=>g.length);
   if(!available.length)body.append(el('p','muted','Não há outro horário disponível neste mês.'));
   for(const group of available){
     const first=group[0], choices=el('div','swap-grid');
     for(const next of group){
       choices.append(button(next.time,()=>{
-        dialog('Confirmar troca');body.append(el('p','explain','De '+when(s).toLowerCase()+' para '+when(next).toLowerCase()+'.'),
-          button('Confirmar troca',()=>change([s],[next],'Horário trocado.'),'cta'),button('Voltar',()=>swap(s),'outline'));
+        dialog('Confirmar troca');
+        body.append(el('p','explain','De '+when(s).toLowerCase()+' para '+when(next).toLowerCase()+'.'));
+        const sel=next.modoFuncoes==='pessoa'?campoFuncao(next):null;
+        body.append(button('Confirmar troca',()=>change([s],[next],'Horário trocado.',true,sel?{[next.key]:sel.value}:undefined),'cta'),
+          button('Voltar',()=>swap(s),'outline'));
       },'outline'));
     }
     body.append(el('h3','date-title',first.day+', '+first.date.slice(0,5)),choices);
@@ -564,7 +598,7 @@ function repeat(){
   if(!user)return chooseName();
   dialog('Repetir horário');
   const map=new Map();
-  for(const s of slots.filter(s=>!selected(s))){
+  for(const s of slots.filter(s=>!selected(s)&&!lotada(s))){
     const k=s.day+' às '+s.time;
     if(!map.has(k))map.set(k,[]);
     map.get(k).push(s);
@@ -583,7 +617,7 @@ function repeat(){
     dates.replaceChildren();
     map.get(sel.value).forEach((s,i)=>{
       const box=el('input'),line=el('label','checkrow');box.type='checkbox';box.checked=true;box.value=i;box.onchange=count;
-      line.append(box,el('span','',s.day+', '+s.date.slice(0,5)));dates.append(line);
+      line.append(box,el('span','',s.day+', '+s.date.slice(0,5)+(s.limite?' · '+ocupacao(s):'')));dates.append(line);
     });count();
   }
   function submit(){const add=checkeds();if(add.length)change([],add,add.length===1?'Missa marcada.':add.length+' missas marcadas.');}
@@ -631,6 +665,7 @@ function coord(aba='painel',inicio=''){
     if(busy)throw Error('Aguarde o término do envio.');
     await sync('equipe',()=>db.salvar(rows,versao,nome));
     versao=db.versao;
+    return db.ler();
   };
   window.abrirCoordenacao({aba,inicio,mes:A.monthLabel(month),refMes:month,slots,nomes:people,rows:db.ler(),salvar:shared?gravar:save,avisar:notify,compartilhada:shared,online,
     gerarCodigos:online&&user&&db.coord?convites:undefined,
