@@ -112,7 +112,7 @@
       if(fase==='autorizando'&&e.status===409){
         concluir('Não foi possível autorizar',e.message);
       }else if(fase==='autorizado'||fase==='autorizando'){
-        concluir('Confira a entrega','Se o código não apareceu no celular da pessoa, confira o cadastro em Gerador de códigos antes de criar outro convite.');
+        concluir('Confira a entrega','Se o código não apareceu no celular da pessoa, confira o cadastro em “Cadastrar usuários” antes de criar outro convite.');
       }else concluir('Convite indisponível',temporario(e)?'Confira a conexão e gere outro QR.':e.message);
     }
     function acompanhar(rapido=false){

@@ -12,11 +12,11 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="marca.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="escala.css?v=202726">
-  <link rel="stylesheet" href="coordenacao.css?v=202726">
-  <link rel="stylesheet" href="painel.css?v=202726">
-  <link rel="stylesheet" href="guia.css?v=202726">
-  <link rel="stylesheet" href="presencial.css?v=202726">
+  <link rel="stylesheet" href="escala.css?v=202727">
+  <link rel="stylesheet" href="coordenacao.css?v=202727">
+  <link rel="stylesheet" href="painel.css?v=202727">
+  <link rel="stylesheet" href="guia.css?v=202727">
+  <link rel="stylesheet" href="presencial.css?v=202727">
 </head>
 <body>
   <a href="#calendario" class="skip">Ir para os horários</a>
@@ -105,6 +105,7 @@
       </div>
     </section>
     <div class="guia-atalhos">
+      <button type="button" id="generateCodes" aria-haspopup="dialog" aria-controls="sheet" hidden><i data-icon="plus"></i>Cadastrar usuários</button>
       <div class="guia-dica" id="guiaDica" hidden>
         <span>Primeira vez aqui? Veja o passo a passo.</span>
         <button type="button" id="guiaPular">Agora não</button>
@@ -117,7 +118,6 @@
     <div class="meta">
       <button id="demo"><i data-icon="info"></i><span id="demoText">Prévia 2027 · Dados de exemplo</span></button>
       <button id="goCoord"><i data-icon="settings"></i>Coordenação</button>
-      <button id="generateCodes" hidden><i data-icon="people"></i>Gerador de códigos</button>
       <button type="button" id="logout" hidden><i data-icon="logout"></i>Sair</button>
     </div>
 
@@ -188,7 +188,7 @@
     </div>
     </div>
     <footer>Paróquia Nossa Senhora do Perpétuo Socorro
-      <div class="app-release">Versão <span id="appVersion">2027.26</span></div>
+      <div class="app-release">Versão <span id="appVersion">2027.27</span></div>
     </footer>
   </main>
   <dialog id="updateDialog" aria-labelledby="updateTitle" aria-describedby="updateText updateWarning">
@@ -213,17 +213,17 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript>Ative o JavaScript no navegador para usar a escala.</noscript>
-  <script src="config-escala.js?v=202726"></script>
-  <script src="rede.js?v=202726"></script>
-  <script src="dados.js?v=202726"></script>
-  <script src="agenda.js?v=202726"></script>
-  <script src="coordenacao.js?v=202726"></script>
-  <script src="importar-equipe.js?v=202726"></script>
-  <script src="planilha-equipe.js?v=202726"></script>
-  <script src="qrcode.js?v=202726"></script>
-  <script src="painel.js?v=202726"></script>
-  <script src="guia.js?v=202726"></script>
-  <script src="presencial.js?v=202726"></script>
-  <script src="escala-planilha.js?v=202726"></script>
+  <script src="config-escala.js?v=202727"></script>
+  <script src="rede.js?v=202727"></script>
+  <script src="dados.js?v=202727"></script>
+  <script src="agenda.js?v=202727"></script>
+  <script src="coordenacao.js?v=202727"></script>
+  <script src="importar-equipe.js?v=202727"></script>
+  <script src="planilha-equipe.js?v=202727"></script>
+  <script src="qrcode.js?v=202727"></script>
+  <script src="painel.js?v=202727"></script>
+  <script src="guia.js?v=202727"></script>
+  <script src="presencial.js?v=202727"></script>
+  <script src="escala-planilha.js?v=202727"></script>
 </body>
 </html>

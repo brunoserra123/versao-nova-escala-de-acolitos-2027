@@ -205,7 +205,7 @@
       if (online && typeof ctx.gerarCodigos === 'function') {
         const link=ctx.mostrarLinkGrupo?.();
         if(link)corpo.append(elemento('h3','','Link do grupo'),link);
-        corpo.append(botao('Gerador de códigos', () => {
+        corpo.append(botao('Cadastrar usuários', () => {
           dialog.close();
           ctx.gerarCodigos();
         }, 'principal'));

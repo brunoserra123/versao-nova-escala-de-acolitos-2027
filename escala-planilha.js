@@ -18,7 +18,7 @@ const enderecoEquipe='https://brunoserra123.github.io/versao-nova-escala-de-acol
 const orientacao=acessoEquipe?'Digite o código pessoal que recebeu da coordenação. Seu nome aparecerá na escala assim que você entrar.':
   'Use o código pessoal que você recebeu da coordenação.';
 const saudacao=nome=>'Olá, '+nome+'!';
-const tituloGerador='Gerador de códigos';
+const tituloGerador='Cadastrar usuários';
 const mensagemConvite=codigo=>[
   'Escala de Acólitos e Coroinhas 2027',enderecoEquipe,'',
   'Seu código pessoal',codigo,'',
@@ -901,7 +901,7 @@ function revisarVinculo(conta,acao){
   const aprovar=acao==='aprovarGoogle',remover=acao==='removerGoogle';
   const titulo=aprovar?'Aprovar vínculo':remover?'Remover vínculo':'Recusar pedido';
   const aviso=aprovar?'A pessoa poderá entrar com esta conta Google ou com o código. As permissões atuais serão mantidas.':
-    remover?'As sessões abertas com esta conta Google serão encerradas. O código continuará funcionando. Para impedir as duas formas de entrada, use Bloquear acesso no Gerador de códigos.':
+    remover?'As sessões abertas com esta conta Google serão encerradas. O código continuará funcionando. Para impedir as duas formas de entrada, use “Bloquear acesso” em “Cadastrar usuários”.':
     'O pedido será recusado. A pessoa continuará usando seu código e poderá enviar outro pedido.';
   dialog(titulo+'?');
   body.append(el('h3','participant-name',conta.nome),el('p','coord-email-private',conta.email),
@@ -1390,6 +1390,7 @@ function convites(){
     novo.append(el('p','muted grant-note','Para nomear coordenadores, entre com a conta Google do titular.'));
   }
   novo.append(previa,gerar);
+  body.append(novo);
   const titulo=el('h3','date-title team-count','Participantes');
   titulo.append(el('span','',membros.length));
   if(podeMostrarQR()){
@@ -1401,7 +1402,7 @@ function convites(){
   body.append(button('Planilha da equipe',planilhaEquipe,'outline roster-shortcut'),
     el('p','explain',db.googleConfirmado?
       'Quem recebe um código também pode pedir para vincular o Google. Para liberar somente o Google, marque Coordenador e escolha Google.':
-      'Cadastre o nome como deve aparecer na escala. O código permite entrar sem precisar de e-mail.'),novo,titulo);
+      'Cadastre o nome como deve aparecer na escala. O código permite entrar sem precisar de e-mail.'),titulo);
   if(!membros.length){
     body.append(el('p','muted team-empty','O primeiro cadastro aparecerá aqui.'));
     return;
