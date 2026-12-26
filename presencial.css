@@ -1,0 +1,41 @@
+/* Primeiro acesso presencial */
+.pr-janela{background:#fff;color:var(--ink);border:0;border-radius:22px;width:min(446px,94vw);max-width:94vw;max-height:94vh;max-height:94dvh;padding:0;box-shadow:0 20px 70px #112c263d;overscroll-behavior:contain}
+.pr-janela::backdrop{background:#092a247a;backdrop-filter:blur(3px)}
+.pr-janela .sheet-head{padding-block:8px}
+.pr-janela h2{font-size:1.18rem;letter-spacing:-.3px}
+.pr-janela .iconbutton{font-size:1.75rem;font-weight:400}
+.pr-corpo,#presencialEntrada{padding:clamp(16px,5vw,26px);overflow-wrap:anywhere}
+#presencialEntrada{max-width:438px;margin:clamp(16px,6vh,50px) auto}
+#presencialEntrada h2{font-size:1.45rem;letter-spacing:-.5px}
+.pr-etapa{display:flex;flex-direction:column;align-items:stretch;gap:13px;min-width:0}
+.pr-etapa h3{font-size:1.18rem;line-height:1.3;letter-spacing:-.3px}
+.pr-etapa :is(h2,h3):focus{outline:none}
+.pr-etapa .fieldlabel{margin:0 0 6px}
+.pr-etapa .type-picker{margin-top:0}
+.pr-etapa .type-picker button{min-width:0}
+.pr-etapa .quiet,.pr-etapa .outline{margin:0}
+.pr-etapa .pr-negar{color:#9c3822;border-color:#e8d2c7}
+.pr-dica{line-height:1.48;color:var(--muted);font-size:.96rem}
+.pr-selo{font-size:.82rem;font-weight:700;letter-spacing:.02em;color:var(--green);background:var(--mint);align-self:flex-start;padding:5px 12px;border-radius:16px}
+.pr-figura{background:#fff;border:1px solid var(--line);padding:clamp(20px,6vw,24px);border-radius:18px;align-self:center;max-width:100%}
+.pr-figura :is(img,canvas,table){width:265px;max-width:100%;height:auto;margin:auto;image-rendering:pixelated}
+.pr-pessoa{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.pr-pessoa strong{font-size:1.18rem;min-width:0}
+.pr-conferencia{padding:15px;border-radius:16px;text-align:center;background:var(--paper);border:1px solid var(--line)}
+.pr-conferencia span{display:block;font-size:.93rem;color:var(--muted)}
+.pr-conferencia strong{display:block;letter-spacing:.18em;padding-left:.18em;font-size:clamp(2.25rem,10vw,3rem);line-height:1.28;color:var(--green);font-variant-numeric:tabular-nums}
+.pr-tempo{margin-top:13px;font-variant-numeric:tabular-nums;text-align:center;font-size:.91rem;color:var(--muted)}
+.pr-aviso:not(:empty){padding:11px 13px;margin-top:12px;border-radius:12px;line-height:1.4;font-size:.92rem;background:#fff3d8;color:#70380e}
+.pr-ok:not(:empty){background:var(--mint);color:var(--green)}
+.pr-voltar{display:block;width:100%;margin-top:14px;padding:15px 5px 0;border-radius:0;border-top:1px solid var(--line)}
+.pr-etapa .join-ticket{margin:0;min-width:0;padding:13px}
+.pr-etapa .join-ticket .field{font:1rem ui-monospace,Consolas,monospace;min-width:0}
+.pr-etapa .join-actions .quiet{padding-inline:8px}
+@media (max-height:560px) and (min-width:540px){
+ .pr-janela:has(.pr-figura){width:min(660px,94vw)}
+ .pr-etapa:has(.pr-figura){display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ .pr-figura{grid-column:1;grid-row:1/4;justify-self:center}
+ .pr-figura :is(img,canvas,table){width:min(212px,47dvh)}
+ .pr-corpo:has(.pr-figura){padding:12px 18px}
+ .pr-corpo:has(.pr-figura) .pr-tempo{margin-top:4px}
+}

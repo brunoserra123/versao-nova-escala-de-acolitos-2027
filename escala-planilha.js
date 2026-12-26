@@ -10,6 +10,9 @@ if(typeof window.ESCALA_SERVIDOR!=='boolean'){
 }
 const shared=window.ESCALA_SERVIDOR,online=shared&&window.ESCALA_ONLINE===true;
 const acessoGrupo=online&&new URLSearchParams(window.location.search).get('acesso')==='grupo';
+const viaPresencial=online&&!window.escalaRede?.retornoGoogle&&!window.escalaRede?.retornoEmail&&
+  new URLSearchParams(window.location.search).get('acesso')==='presencial';
+let recebendoQR=viaPresencial,mostrandoQR=false;
 const acessoEquipe=acessoGrupo||online&&new URLSearchParams(window.location.search).get('acesso')==='equipe';
 const enderecoEquipe='https://brunoserra123.github.io/versao-nova-escala-de-acolitos-2027/?modo=online&acesso=equipe';
 const orientacao=acessoEquipe?'Digite o código pessoal que recebeu da coordenação. Seu nome aparecerá na escala assim que você entrar.':
@@ -36,7 +39,7 @@ if(online){
   $('accessText').textContent=orientacao;
   $('inviteLabel').textContent='Código pessoal';
   $('examplesLink').hidden=acessoEquipe;
-  $('accessGoogle').hidden=$('googleLogin').hidden=acessoGrupo;
+  $('accessGoogle').hidden=$('googleLogin').hidden=acessoGrupo||viaPresencial;
   if($('groupGoogleHelp'))$('groupGoogleHelp').hidden=!acessoGrupo;
 }
 if(!shared&&window.location?.origin==='https://brunoserra123.github.io'){
@@ -55,6 +58,7 @@ let somenteVagas=false,oferecerGoogle=false;
 if(shared)user='';
 else try { const saved=localStorage.getItem(profileKey);if(saved===''||people.includes(saved)) user=saved; } catch {}
 const icons={
+ qr:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6.5 6.5h.1m10.4 0h.1M6.5 17.5h.1M14 14h3v3h4v4h-3m-4-3v3m7-7h.1',
  bell:'M18 8a6 6 0 0 0-12 0c0 6-2.5 7-2.5 9h17C20.5 15 18 14 18 8ZM10 21a3 3 0 0 0 4 0',
  sound:'M3 9h4l5-4v14l-5-4H3ZM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14',
  link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
@@ -248,7 +252,8 @@ function updateShared(signedOut=false){
     $('welcomeTitle').textContent=saudacao(user);
     $('welcomeTitle').className='welcome-name';
   }
-  $('access').hidden=!!user;
+  $('access').hidden=!!user||recebendoQR;
+  if($('abrirPresencial'))$('abrirPresencial').hidden=!titularGoogle();
   if(user&&concluirPedido)concluirPedido();
   $('logout').hidden=!user;
   $('openRoster').hidden=!(online&&user&&db.coord);
@@ -1262,6 +1267,37 @@ function revisarGoogle(seletor,nome,tipo,membro){
 modal.addEventListener('close',()=>{
   if(!modal.open&&body.querySelector?.('#coordenadorEmail,.coord-email-private'))body.replaceChildren();
 });
+function qrDoTitular(){
+  if(!titularGoogle()||mostrandoQR)return;
+  if(busy||managing)return notify('Aguarde a atualização da escala.');
+  if(!window.presencialEscala||!db.abrirQR)return notify('Atualize o site para usar o QR presencial.');
+  close();
+  mostrandoQR=true;
+  window.presencialEscala.abrir({db,aoFechar:()=>{
+    mostrandoQR=false;
+    if(!db.nome){updateShared(true);$('loginStatus').textContent='Entre novamente com o Google.';return;}
+    if(user&&!busy)sync('estado');
+  }});
+}
+function iniciarPrimeiroAcesso(){
+  const ticket=window.location.hash.slice(1);
+  // A rede já identificou a origem do acesso. O convite não deve ficar no histórico.
+  window.history.replaceState(null,'',window.location.pathname+'?modo=online');
+  const voltar=()=>window.location.replace(window.location.pathname+'?modo=online');
+  if(!window.presencialEscala||!db.pedirQR){
+    recebendoQR=false;
+    $('loginStatus').textContent='Atualize o site e leia o QR presencial de novo.';
+    $('access').hidden=false;
+    return;
+  }
+  window.presencialEscala.receber({db,ticket,voltar,entrar:async codigo=>{
+    if(!recebendoQR||busy||user||!/^[0-9a-f]{32}$/.test(codigo))return false;
+    await sync('entrar',()=>db.entrar(codigo));
+    if(!user)return false;
+    recebendoQR=false;
+    return true;
+  }});
+}
 function convites(){
   if(!online||!user||!db.coord)return;
   if(busy)return notify('Aguarde a atualização da escala.');
@@ -1347,6 +1383,11 @@ function convites(){
   novo.append(previa,gerar);
   const titulo=el('h3','date-title team-count','Participantes');
   titulo.append(el('span','',membros.length));
+  if(titularGoogle()){
+    const atalho=button('',qrDoTitular,'pr-atalho'),rotulo=el('span');
+    rotulo.append(el('strong','','QR presencial'),el('small','','Autorize o primeiro acesso de quem está ao seu lado.'));
+    atalho.append(icon('qr'),rotulo,icon('right'));body.append(atalho);
+  }
   body.append(button('Planilha da equipe',planilhaEquipe,'outline roster-shortcut'),
     el('p','explain',db.googleConfirmado?
       'Quem recebe um código também pode pedir para vincular o Google. Para liberar somente o Google, marque Coordenador e escolha Google.':
@@ -1702,6 +1743,7 @@ function more(){
   const actions=[['people',shared?'Minha conta':'Trocar de nome',chooseName],['repeat','Repetir horário',repeat]];
   if(!shared||db.coord)actions.push(['settings','Coordenação',()=>coord()],['calendar','Relatório do mês',()=>coord('relatorio')]);
   if(online&&user&&db.coord)actions.push(['table','Planilha da equipe',planilhaEquipe],['people',tituloGerador,convites]);
+  if(titularGoogle())actions.push(['qr','QR presencial',qrDoTitular]);
   if(adminOnline()||!shared)actions.push(['table','Painel da coordenação',abrirPainel]);
   if(window.guiaEscala)actions.push(['info','Como usar',()=>{close();$('openGuide').click();}]);
   if(titularGoogle())actions.push(['link','Contas Google',()=>listarVinculos()]);
@@ -1722,6 +1764,7 @@ $('openRoles').onclick=()=>coord('funcoes');
 $('openRoster').onclick=planilhaEquipe;
 $('goCoord').onclick=()=>coord();$('demo').onclick=about;
 if($('generateCodes'))$('generateCodes').onclick=convites;
+if($('abrirPresencial'))$('abrirPresencial').onclick=qrDoTitular;
 if($('reviewGoogle'))$('reviewGoogle').onclick=()=>listarVinculos();
 $('onlyOpen').onclick=()=>{somenteVagas=!somenteVagas;render();};
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;render();};
@@ -1748,7 +1791,7 @@ async function consultarEscala(){
   }
 }
 function refresh(){
-  if(document.hidden)return;
+  if(document.hidden||mostrandoQR||recebendoQR)return;
   if(modal.open||document.querySelector('dialog[open]')){
     if(adminOnline())return conferirPedidos();
     return;
@@ -1771,8 +1814,9 @@ if(shared){
   $('login').onclick=login;
   $('logout').onclick=sair;
   $('invite').onkeydown=e=>{if(e.key==='Enter'&&!busy)login();};
-  if(online&&!acessoGrupo)$('googleLogin').onclick=entrarGoogle;
-  if(online&&db.retornoEmail)abrirValidacaoEmail();
+  if(online&&!acessoGrupo&&!viaPresencial)$('googleLogin').onclick=entrarGoogle;
+  if(viaPresencial)iniciarPrimeiroAcesso();
+  else if(online&&db.retornoEmail)abrirValidacaoEmail();
   else if(online&&db.retornoGoogle)sync('google',()=>db.concluirGoogle());
   else sync('estado');
 }else{
@@ -1802,7 +1846,7 @@ function iniciarVersoes(){
   const depois=$('updateLater'),agora=$('updateNow'),erro=$('updateError'),aviso=$('updateWarning');
   let disponivel='',adiada='',consultando=false,pedidoManual=false,aplicando=false;
   botao.hidden=false;
-  const ocupado=()=>busy||managing||$('joinSend').disabled||document.querySelector('dialog[open]');
+  const ocupado=()=>busy||managing||$('presencialEntrada')?.hidden===false||$('joinSend').disabled||document.querySelector('dialog[open]');
   const preenchendo=()=>!$('access').hidden&&($('invite').value||$('joinName').value||$('joinCode').value||
     document.activeElement?.matches('input,textarea,select,[contenteditable="true"]'));
   async function buscar(arquivo,formato){

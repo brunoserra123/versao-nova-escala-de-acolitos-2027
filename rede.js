@@ -8,7 +8,8 @@
   const retorno=origemValida&&(window.location.pathname===caminho+'index.html'||window.location.pathname===caminho)&&
     (params.has('code')||params.has('error')||/(?:^#|&)(?:access_token|error|error_code)=/.test(window.location.hash||''));
   const online=retorno||origemValida&&params.get('modo')==='online';
-  const paginaEquipe=['equipe','grupo'].includes(params?.get('acesso'));
+  const paginaEquipe=['equipe','grupo','presencial'].includes(params?.get('acesso'));
+  const paginaQR=params?.get('acesso')==='presencial';
   const chavePKCE='escala2027:google:pkce';
   let codigoGoogle='',codigoEmail='',retornoEmail=false;
   if(retorno){
@@ -50,13 +51,46 @@
       return solicitar('estado',undefined,false,true);
     }
   }
+  const segredoQR=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+  const numeroQR=x=>typeof x==='string'&&/^\d{4}$/.test(x);
+  const pessoaQR=(nome,tipo)=>typeof nome==='string'&&
+    /^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .'-]{1,59}$/.test(nome)&&
+    !/vaga aberta|^(constructor|prototype|tostring|hasownproperty)$/i.test(nome)&&
+    (tipo==='acolito'||tipo==='coroinha');
+  function respostaQR(acao,resultado){
+    const {situacao,segundos,nome,tipo,numero,ticket,recibo,codigo,ok}=resultado;
+    if(acao==='cancelarQR'&&ok===true)return {ok};
+    if(acao==='retirarQR'&&situacao==='entregue'&&typeof codigo==='string'&&/^[a-f0-9]{32}$/.test(codigo))
+      return {situacao,codigo};
+    if(!Number.isSafeInteger(segundos)||segundos<0||segundos>300)throw Error('Prazo inválido.');
+    if(acao==='abrirQR'&&segredoQR(ticket))return {ticket,segundos};
+    if(acao==='pedirQR'&&segredoQR(recibo)&&numeroQR(numero))return {recibo,numero,segundos};
+    if(acao==='consultarQR'){
+      if(situacao==='aguardando'&&pessoaQR(nome,tipo)&&numeroQR(numero))
+        return {situacao,segundos,nome,tipo,numero};
+      if(['aberto','autorizado','entregue'].includes(situacao))return {situacao,segundos};
+    }
+    if((acao==='autorizarQR'&&situacao==='autorizado'&&segundos<=120)||
+       (acao==='retirarQR'&&situacao==='aguardando'))return {situacao,segundos};
+    throw Error('Resposta do QR inválida.');
+  }
   async function solicitar(acao,body,apenasPedidos=false,fundo=false){
     const anterior=estado,identidade=sessao;
+    const visitaQR=acao==='pedirQR'||acao==='retirarQR';
+    const qr=visitaQR||['abrirQR','consultarQR','autorizarQR','cancelarQR'].includes(acao);
+    if(qr){
+      if(visitaQR){
+        if(!online||!paginaQR||retorno||estado||sessao)throw Error('Abra o QR presencial em uma página sem sessão.');
+      }else if(!online||paginaEquipe||!titularGoogle()||!sessao)throw Error('Entre com a conta Google do titular.');
+      if(acao!=='abrirQR'&&!segredoQR(acao==='retirarQR'?body.recibo:body.ticket))throw Error('Peça outro QR ao titular.');
+      if(acao==='autorizarQR'&&!numeroQR(body.numero))throw Error('Confira o número nos dois aparelhos.');
+      if(acao==='pedirQR'&&!pessoaQR(body.nome,body.tipo))throw Error('Confira o nome e escolha Acólito ou Coroinha.');
+    }
     const porGoogle=['google','disponivel','vincular'].includes(acao);
     const exclusao=['solicitar','consultar','validar','excluir','cancelar'].includes(acao);
     if(exclusao&&(!online||paginaEquipe||(acao==='validar'?!retornoEmail||!!estado:!titularGoogle()||!sessao)))
       throw Error('Acesso exclusivo do coordenador pelo Google.');
-    if(porGoogle&&(!online||(params?.get('acesso')==='grupo'&&!sessao)))throw Error('Use o código da equipe.');
+    if(porGoogle&&(!online||((params?.get('acesso')==='grupo'||paginaQR)&&!sessao)))throw Error('Use o código da equipe.');
     if(online&&!sessao&&acao==='estado')return;
     if(online&&!fundo&&!apenasPedidos)interromperConsulta();
     const inicio=geracao;
@@ -74,7 +108,7 @@
         url=base+'/functions/v1/'+(porGoogle?'escala-acesso':exclusao?'escala-exclusao':'escala-2027');
         Object.assign(op,{method:'POST',credentials:'omit',mode:'cors',referrerPolicy:'no-referrer',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({acao,...body,...(porGoogle||acao==='entrar'||acao==='validar'?{}:{sessao})})});
+          body:JSON.stringify({acao,...body,...(porGoogle||visitaQR||acao==='entrar'||acao==='validar'?{}:{sessao})})});
       }else if(body){
         op.headers['Content-Type']='application/json';
         op.body=JSON.stringify(body);
@@ -95,6 +129,10 @@
         throw erro;
       }
       if(fundo&&emEdicao())return false;
+      if(qr){
+        if(identidade!==sessao||(visitaQR?!!estado:!titularGoogle()))throw Error('A sessão mudou.');
+        return respostaQR(acao,result);
+      }
       if(acao==='resumoMes'||acao==='presenca'){
         if(identidade!==sessao||!estado?.coord||estado.nome!==body.nomeEsperado)
           throw Error('Confira sua sessão.');
@@ -199,7 +237,7 @@
       return fundo?true:codigo||'';
     }catch(err){
       if(obsoleta())return false;
-      if(err.status===401)limpar();
+      if(err.status===401&&!qr)limpar();
       if(err.status)throw err;
       const motivo=navigator.onLine===false?'Você está sem conexão.':
         ctrl.signal.aborted?'O servidor demorou a responder.':
@@ -225,7 +263,7 @@
   }
   async function iniciarGoogle(vincular){
     const identidade=sessao;
-    if(!online||(vincular?situacaoGoogle()!=='disponivel':params?.get('acesso')==='grupo'||!!estado))
+    if(!online||(vincular?situacaoGoogle()!=='disponivel':params?.get('acesso')==='grupo'||paginaQR||!!estado))
       throw Error('Confira seu acesso e atualize a escala.');
     if(!await solicitar('disponivel',{}))
       throw Error('O acesso pelo Google ainda aguarda ativação. Use seu código pessoal.');
@@ -323,6 +361,13 @@
     membros:()=>titularGoogle()?estado.membros||[]:(estado?.membros||[]).filter(m=>!m.coordenador),
     grupo:()=>estado?.coord===true?estado.grupo||'':'',
     pedidos:()=>estado?.coord===true?estado.pedidos||[]:[],
+    abrirQR:()=>solicitar('abrirQR',{}),
+    consultarQR:ticket=>solicitar('consultarQR',{ticket}),
+    autorizarQR:(ticket,numero)=>solicitar('autorizarQR',{ticket,numero}),
+    cancelarQR:ticket=>solicitar('cancelarQR',{ticket}),
+    pedirQR:(ticket,nome,tipo)=>solicitar('pedirQR',{ticket,tipo,
+      nome:typeof nome==='string'?nome.normalize('NFC').trim().replace(/\s+/g,' ').replace(/[‘’]/g,"'"):''}),
+    retirarQR:recibo=>solicitar('retirarQR',{recibo}),
     pedir:(grupo,nome,tipo)=>{
       if(!online||params?.get('acesso')!=='grupo'||estado||sessao||!/^[a-f0-9]{32}$/.test(grupo))
         throw Error('Abra o link completo do grupo.');
