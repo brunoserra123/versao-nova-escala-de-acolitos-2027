@@ -253,7 +253,15 @@ function updateShared(signedOut=false){
     $('welcomeTitle').className='welcome-name';
   }
   $('access').hidden=!!user||recebendoQR;
-  if($('abrirPresencial'))$('abrirPresencial').hidden=!titularGoogle();
+  if($('primeiroAcessoQR'))$('primeiroAcessoQR').hidden=!!user||!online||acessoGrupo||recebendoQR||!!db.retornoEmail;
+  if($('abrirPresencial'))$('abrirPresencial').hidden=!podeMostrarQR();
+  if($('avisoAdminQR')){
+    const mostrar=adminOnline()&&!podeMostrarQR();
+    $('avisoAdminQR').hidden=!mostrar;
+    $('avisoAdminQR').textContent=!mostrar?'':db.coordenador?
+      'Primeiro acesso por QR Code · Só o Bruno ou um acólito administrador autorizado por ele pode liberar esse acesso.':
+      'Primeiro acesso por QR Code · Bruno, saia e entre com sua conta Google para mostrar o QR Code ou autorizar um acólito administrador.';
+  }
   if(user&&concluirPedido)concluirPedido();
   $('logout').hidden=!user;
   $('openRoster').hidden=!(online&&user&&db.coord);
@@ -776,6 +784,7 @@ function sair(){
 }
 // O vínculo acrescenta um método de entrada ao cadastro atual. Só o titular vê os e-mails.
 const titularGoogle=()=>adminOnline()&&db.googleConfirmado;
+const podeMostrarQR=()=>adminOnline()&&db.podeUsarQR===true;
 const meuVinculo=()=>online&&user&&!db.googleConfirmado?db.vinculoGoogle:'';
 const contasGoogle=()=>titularGoogle()?db.vinculosGoogle?.()||[]:[];
 let dispensadoGoogle='';
@@ -1267,15 +1276,15 @@ function revisarGoogle(seletor,nome,tipo,membro){
 modal.addEventListener('close',()=>{
   if(!modal.open&&body.querySelector?.('#coordenadorEmail,.coord-email-private'))body.replaceChildren();
 });
-function qrDoTitular(){
-  if(!titularGoogle()||mostrandoQR)return;
+function abrirPrimeiroQR(){
+  if(!podeMostrarQR()||mostrandoQR)return;
   if(busy||managing)return notify('Aguarde a atualização da escala.');
-  if(!window.presencialEscala||!db.abrirQR)return notify('Atualize o site para usar o QR presencial.');
+  if(!window.presencialEscala||!db.abrirQR)return notify('Atualize o site para usar o QR Code de primeiro acesso.');
   close();
   mostrandoQR=true;
   window.presencialEscala.abrir({db,aoFechar:()=>{
     mostrandoQR=false;
-    if(!db.nome){updateShared(true);$('loginStatus').textContent='Entre novamente com o Google.';return;}
+    if(!db.nome){updateShared(true);$('loginStatus').textContent='Entre novamente na escala.';return;}
     if(user&&!busy)sync('estado');
   }});
 }
@@ -1286,7 +1295,7 @@ function iniciarPrimeiroAcesso(){
   const voltar=()=>window.location.replace(window.location.pathname+'?modo=online');
   if(!window.presencialEscala||!db.pedirQR){
     recebendoQR=false;
-    $('loginStatus').textContent='Atualize o site e leia o QR presencial de novo.';
+    $('loginStatus').textContent='Atualize o site e leia o QR Code de primeiro acesso de novo.';
     $('access').hidden=false;
     return;
   }
@@ -1383,11 +1392,12 @@ function convites(){
   novo.append(previa,gerar);
   const titulo=el('h3','date-title team-count','Participantes');
   titulo.append(el('span','',membros.length));
-  if(titularGoogle()){
-    const atalho=button('',qrDoTitular,'pr-atalho'),rotulo=el('span');
-    rotulo.append(el('strong','','QR presencial'),el('small','','Autorize o primeiro acesso de quem está ao seu lado.'));
+  if(podeMostrarQR()){
+    const atalho=button('',abrirPrimeiroQR,'pr-atalho'),rotulo=el('span');
+    rotulo.append(el('strong','','QR Code · Primeiro acesso'),el('small','','Autorize o primeiro acesso de quem está ao seu lado.'));
     atalho.append(icon('qr'),rotulo,icon('right'));body.append(atalho);
   }
+  if(titularGoogle())body.append(el('p','explain','Para permitir que um acólito coordenador use o QR Code, selecione o nome dele na lista de participantes e toque em “Autorizar QR Code”.'));
   body.append(button('Planilha da equipe',planilhaEquipe,'outline roster-shortcut'),
     el('p','explain',db.googleConfirmado?
       'Quem recebe um código também pode pedir para vincular o Google. Para liberar somente o Google, marque Coordenador e escolha Google.':
@@ -1407,7 +1417,7 @@ function convites(){
       const item=button('',membro.pendente?planilhaEquipe:()=>editInvitation(membro),'menu-row participant');
       const pessoa=el('span','participant-summary');
       pessoa.append(el('span','',membro.nome),rotuloAcesso(membro,tipoEquipe(membro.tipo)+
-        (membro.coordenador?' · Coordenador':''),'span','participant-type'));
+        (membro.coordenador?' · Coordenador':'')+(membro.podeUsarQR?' · QR autorizado':''),'span','participant-type'));
       item.append(pessoa,el('small',membro.pendente?'access-pending':membro.ativo?'access-active':'access-blocked',membro.pendente?'Pendente':membro.ativo?'Ativo':'Bloqueado'),icon('right'));
       lista.append(item);
     }
@@ -1535,12 +1545,41 @@ function escolherAcesso(membro){
       google?(acessoGoogle?'Digite o novo e-mail. A conta anterior perderá o acesso.':'O código atual será cancelado. A pessoa entrará somente com o Google.'):
       (acessoGoogle?'A conta Google perderá o acesso. ':'O código antigo será cancelado. ')+
       'As sessões serão encerradas. Envie o novo código em conversa privada.'+avisoTrocaVinculo;
+    if(membro.podeUsarQR&&!manterCodigo)aviso.textContent+=' Será preciso autorizar o QR Code novamente.';
   },salvar,!!acessoGoogle);
   function salvar(){
     if(seletor.google)return revisarGoogle(seletor,nome,tipo,membro);
     if(!coordenador||acessoGoogle)return manageInvitation('delegar',nome,tipo,true,edicao);
   }
   body.append(el('h3','participant-name',nome),el('p','explain',permissoesCoord),seletor.bloco,aviso,confirmar,
+    button('Cancelar',()=>editInvitation(membro),'outline'));
+}
+function confirmarPermissaoQR(membro){
+  if(!titularGoogle()||busy||!membro.ativo||membro.pendente||membro.tipo!=='acolito'||!membro.coordenador)return;
+  const permitir=!membro.podeUsarQR;
+  dialog(permitir?'Autorizar QR Code?':'Retirar autorização do QR Code?');
+  body.append(el('h3','participant-name',membro.nome),el('p','explain',permitir?
+    'Este acólito poderá mostrar o QR Code e liberar o primeiro acesso de acólitos e coroinhas após conferir os quatro dígitos pessoalmente. Só você pode conceder essa permissão.':
+    'O QR Code que ainda aguarda aprovação será cancelado. A pessoa continuará na coordenação e os acessos já concedidos serão mantidos.'),
+    button(permitir?'Confirmar autorização':'Confirmar retirada',async()=>{
+      if(busy||!titularGoogle())return;
+      busy=managing=true;$('closeSheet').disabled=true;
+      dialog('Permissão do QR Code');
+      const status=el('p','explain','Salvando permissão…');status.setAttribute('role','status');body.append(status);
+      try{
+        await db.permissaoQR(membro.nome,membro.edicao,permitir);
+        const novo=db.membros().find(m=>m.nome===membro.nome);
+        if(!novo||novo.podeUsarQR!==permitir)throw Error('Atualize a escala para conferir a permissão.');
+        offline=false;syncNote('');updateShared();
+        editInvitation(novo,permitir?'QR Code autorizado para o primeiro acesso.':'Permissão de QR Code retirada.');
+      }catch(err){
+        if(err.status===401||!db.nome){
+          managing=false;updateShared(true);$('loginStatus').textContent=err.message;
+        }else invitationError(err.message);
+      }finally{
+        busy=managing=false;$('closeSheet').disabled=false;
+      }
+    },permitir?'cta':'cta destructive'),
     button('Cancelar',()=>editInvitation(membro),'outline'));
 }
 function editInvitation(membro,mensagem=''){
@@ -1554,7 +1593,7 @@ function editInvitation(membro,mensagem=''){
   function renovar(){
     dialog(ativo?'Renovar código?':'Reativar acesso?');
     body.append(el('p','explain participant-name',ativo?
-      'O código anterior de '+nome+' deixará de funcionar e as sessões abertas serão encerradas. O vínculo Google já aprovado será mantido. Um pedido pendente será cancelado.':
+      'O código anterior de '+nome+' deixará de funcionar e as sessões abertas serão encerradas. O vínculo Google já aprovado será mantido. Um pedido pendente será cancelado.'+(membro.podeUsarQR?' Será preciso autorizar o QR Code novamente.':''):
       nome+' poderá voltar a acessar a escala com o novo código.'),
       button('Gerar novo código',()=>manageInvitation('renovar',nome),'cta'),
       button('Cancelar',()=>editInvitation(membro),'outline'));
@@ -1580,6 +1619,14 @@ function editInvitation(membro,mensagem=''){
   }
   if(ativo&&db.googleConfirmado){
     const conceder=!membro.coordenador;
+    if(!conceder&&tipo==='acolito'&&!membro.pendente){
+      const qr=el('section','coord-access');
+      qr.append(el('strong','','Primeiro acesso por QR Code'),
+        el('p','muted',membro.podeUsarQR?'Autorizado a mostrar o QR Code e liberar o primeiro acesso.':
+          'Este acólito precisa da sua autorização para mostrar o QR Code e liberar o primeiro acesso.'),
+        button(membro.podeUsarQR?'Retirar autorização do QR Code':'Autorizar QR Code',()=>confirmarPermissaoQR(membro),membro.podeUsarQR?'outline red':'cta'));
+      body.append(qr);
+    }
     const acesso=el('section','coord-access');
     acesso.append(rotuloAcesso(membro,conceder?'Acesso de participante':'Acesso de coordenador','strong'),
       el('p','muted',conceder?'Escolha Google ou código ao conceder acesso à coordenação.':permissoesCoord),
@@ -1743,7 +1790,7 @@ function more(){
   const actions=[['people',shared?'Minha conta':'Trocar de nome',chooseName],['repeat','Repetir horário',repeat]];
   if(!shared||db.coord)actions.push(['settings','Coordenação',()=>coord()],['calendar','Relatório do mês',()=>coord('relatorio')]);
   if(online&&user&&db.coord)actions.push(['table','Planilha da equipe',planilhaEquipe],['people',tituloGerador,convites]);
-  if(titularGoogle())actions.push(['qr','QR presencial',qrDoTitular]);
+  if(podeMostrarQR())actions.push(['qr','QR Code · Primeiro acesso',abrirPrimeiroQR]);
   if(adminOnline()||!shared)actions.push(['table','Painel da coordenação',abrirPainel]);
   if(window.guiaEscala)actions.push(['info','Como usar',()=>{close();$('openGuide').click();}]);
   if(titularGoogle())actions.push(['link','Contas Google',()=>listarVinculos()]);
@@ -1764,7 +1811,7 @@ $('openRoles').onclick=()=>coord('funcoes');
 $('openRoster').onclick=planilhaEquipe;
 $('goCoord').onclick=()=>coord();$('demo').onclick=about;
 if($('generateCodes'))$('generateCodes').onclick=convites;
-if($('abrirPresencial'))$('abrirPresencial').onclick=qrDoTitular;
+if($('abrirPresencial'))$('abrirPresencial').onclick=abrirPrimeiroQR;
 if($('reviewGoogle'))$('reviewGoogle').onclick=()=>listarVinculos();
 $('onlyOpen').onclick=()=>{somenteVagas=!somenteVagas;render();};
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;render();};
@@ -1809,6 +1856,7 @@ if(online){
 }
 setInterval(refresh,shared?15000:60000);
 if(shared){
+  if(online)window.presencialEscala?.prepararAjuda?.();
   updateShared();
   if(acessoGrupo)prepararPedido();
   $('login').onclick=login;

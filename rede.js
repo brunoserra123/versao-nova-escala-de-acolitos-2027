@@ -30,6 +30,10 @@
   let estado=null,sessao='',googleConfirmado=false;
   function limpar(){estado=null;sessao='';googleConfirmado=false;}
   const titularGoogle=()=>googleConfirmado&&estado?.coord===true&&estado?.titular!==false&&estado?.coordenador!==true;
+  const podeUsarQR=()=>online&&!!sessao&&(titularGoogle()||(estado?.coord===true&&
+    estado.coordenador===true&&estado.titular===false&&estado.podeUsarQR===true));
+  const acolitoAdmin=(m,nome,edicao)=>m?.nome===nome&&m.edicao===edicao&&m.tipo==='acolito'&&
+    m.ativo===true&&m.pendente===false&&m.coordenador===true;
   // Uma operação iniciada pela pessoa tem prioridade sobre qualquer consulta automática.
   let geracao=0,consulta=null;
   const emEdicao=()=>document.hidden||!!document.querySelector('dialog[open]');
@@ -80,9 +84,9 @@
     const qr=visitaQR||['abrirQR','consultarQR','autorizarQR','cancelarQR'].includes(acao);
     if(qr){
       if(visitaQR){
-        if(!online||!paginaQR||retorno||estado||sessao)throw Error('Abra o QR presencial em uma página sem sessão.');
-      }else if(!online||paginaEquipe||!titularGoogle()||!sessao)throw Error('Entre com a conta Google do titular.');
-      if(acao!=='abrirQR'&&!segredoQR(acao==='retirarQR'?body.recibo:body.ticket))throw Error('Peça outro QR ao titular.');
+        if(!online||!paginaQR||retorno||estado||sessao)throw Error('Abra o QR de primeiro acesso em uma página sem sessão.');
+      }else if(!podeUsarQR())throw Error('Só o Bruno ou um acólito administrador autorizado por ele pode usar esse método.');
+      if(acao!=='abrirQR'&&!segredoQR(acao==='retirarQR'?body.recibo:body.ticket))throw Error('Peça outro QR ao Bruno ou a um acólito administrador autorizado.');
       if(acao==='autorizarQR'&&!numeroQR(body.numero))throw Error('Confira o número nos dois aparelhos.');
       if(acao==='pedirQR'&&!pessoaQR(body.nome,body.tipo))throw Error('Confira o nome e escolha Acólito ou Coroinha.');
     }
@@ -130,7 +134,7 @@
       }
       if(fundo&&emEdicao())return false;
       if(qr){
-        if(identidade!==sessao||(visitaQR?!!estado:!titularGoogle()))throw Error('A sessão mudou.');
+        if(identidade!==sessao||(visitaQR?!!estado:!podeUsarQR()))throw Error('A sessão mudou.');
         return respostaQR(acao,result);
       }
       if(acao==='resumoMes'||acao==='presenca'){
@@ -211,6 +215,13 @@
       if(!Array.isArray(result.rows)||!Array.isArray(result.nomes)||!result.nomes.includes(result.nome)||
         !result.grade||result.versao==null)throw Error('Resposta inválida.');
       const {sessao:nova,codigo,codigos,...dados}=result;
+      if(acao==='permissaoQR'){
+        if(anterior!==estado||identidade!==sessao||!titularGoogle()||dados.titular!==true||
+           dados.coord!==true||dados.coordenador!==false||dados.nome!==estado.nome||
+           !Number.isSafeInteger(dados.versao)||dados.versao<=body.versao||
+           !Array.isArray(dados.membros)||!dados.membros.some(m=>acolitoAdmin(m,body.nome,body.edicao)&&m.podeUsarQR===body.permitir))
+          throw Error('Atualize a escala para conferir a permissão do QR Code.');
+      }
       if(online&&(acao==='entrar'||acao==='google')){
         const titular=result.coord===true&&result.titular===true&&result.coordenador!==true;
         const delegado=result.coord===true&&result.titular===false&&result.coordenador===true;
@@ -323,6 +334,7 @@
     get vinculoGoogle(){return situacaoGoogle();},
     vincularGoogle:()=>iniciarGoogle(true),vinculosGoogle,decidirVinculo,
     get googleConfirmado(){return titularGoogle();},
+    get podeUsarQR(){return podeUsarQR();},
     get coordenador(){return estado?.coordenador===true&&estado?.coord===true;},
     retornoEmail,
     validarEmail:async()=>{
@@ -361,6 +373,13 @@
     membros:()=>titularGoogle()?estado.membros||[]:(estado?.membros||[]).filter(m=>!m.coordenador),
     grupo:()=>estado?.coord===true?estado.grupo||'':'',
     pedidos:()=>estado?.coord===true?estado.pedidos||[]:[],
+    permissaoQR:async(nome,edicao,permitir)=>{
+      if(!online||!sessao||!titularGoogle())throw Error('Só o Bruno pode alterar esta permissão pela conta Google.');
+      if(typeof permitir!=='boolean'||!Number.isSafeInteger(edicao)||edicao<0||
+         !estado.membros?.some(m=>acolitoAdmin(m,nome,edicao)))
+        throw Error('Escolha um acólito administrador ativo e confira o cadastro.');
+      await solicitar('permissaoQR',{nome,edicao,permitir,versao:estado.versao});
+    },
     abrirQR:()=>solicitar('abrirQR',{}),
     consultarQR:ticket=>solicitar('consultarQR',{ticket}),
     autorizarQR:(ticket,numero)=>solicitar('autorizarQR',{ticket,numero}),

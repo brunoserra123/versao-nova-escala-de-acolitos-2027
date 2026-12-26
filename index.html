@@ -12,11 +12,11 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="marca.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="escala.css?v=202725">
-  <link rel="stylesheet" href="coordenacao.css?v=202725">
-  <link rel="stylesheet" href="painel.css?v=202725">
-  <link rel="stylesheet" href="guia.css?v=202725">
-  <link rel="stylesheet" href="presencial.css?v=202725">
+  <link rel="stylesheet" href="escala.css?v=202726">
+  <link rel="stylesheet" href="coordenacao.css?v=202726">
+  <link rel="stylesheet" href="painel.css?v=202726">
+  <link rel="stylesheet" href="guia.css?v=202726">
+  <link rel="stylesheet" href="presencial.css?v=202726">
 </head>
 <body>
   <a href="#calendario" class="skip">Ir para os horários</a>
@@ -38,10 +38,22 @@
   </div></header>
 
   <main class="wrap">
-    <section id="presencialEntrada" class="panel" aria-label="Primeiro acesso presencial" hidden></section>
+    <section id="presencialEntrada" class="panel" aria-label="Primeiro acesso por QR Code" hidden></section>
     <section id="access" class="panel" hidden>
       <img src="marca.svg" width="46" height="50" alt="">
       <h2 id="accessTitle">Entre na escala de teste</h2>
+      <div id="primeiroAcessoQR" hidden>
+        <button id="ajudaPrimeiroQR" type="button" aria-expanded="false" aria-controls="passosPrimeiroQR" aria-describedby="avisoPrimeiroQR">
+          <i data-icon="qr"></i><span>Primeiro acesso por QR Code</span><i data-icon="down"></i>
+        </button>
+        <p id="avisoPrimeiroQR">Só o Bruno ou um acólito administrador autorizado por ele pode mostrar o QR Code e liberar seu acesso.</p>
+        <ol id="passosPrimeiroQR" hidden>
+          <li>Abra a câmera do seu celular e aponte para o QR Code na tela do administrador.</li>
+          <li>Toque no link, informe seu nome e escolha <strong>Acólito</strong> ou <strong>Coroinha</strong>.</li>
+          <li>Toque em <strong>Pedir autorização</strong> e mostre os quatro dígitos ao administrador.</li>
+          <li>Quando ele autorizar, guarde seu código pessoal e toque em <strong>Entrar na escala</strong>.</li>
+        </ol>
+      </div>
       <p id="accessText" class="explain">Use o convite individual que aparece na janela do servidor no Dell. São dados de demonstração.</p>
       <div id="joinAsk" hidden>
         <label for="joinName" class="fieldlabel">Nome e sobrenome</label>
@@ -97,10 +109,11 @@
         <span>Primeira vez aqui? Veja o passo a passo.</span>
         <button type="button" id="guiaPular">Agora não</button>
       </div>
+      <button type="button" id="abrirPresencial" aria-haspopup="dialog" hidden><i data-icon="qr"></i>QR Code · Primeiro acesso</button>
       <button type="button" id="openPanel" aria-haspopup="dialog" hidden><i data-icon="table"></i>Painel</button>
-      <button type="button" id="abrirPresencial" aria-haspopup="dialog" hidden><i data-icon="qr"></i>QR presencial</button>
       <button type="button" id="openGuide" aria-haspopup="dialog"><i data-icon="info"></i>Como usar</button>
     </div>
+    <p id="avisoAdminQR" hidden></p>
     <div class="meta">
       <button id="demo"><i data-icon="info"></i><span id="demoText">Prévia 2027 · Dados de exemplo</span></button>
       <button id="goCoord"><i data-icon="settings"></i>Coordenação</button>
@@ -175,7 +188,7 @@
     </div>
     </div>
     <footer>Paróquia Nossa Senhora do Perpétuo Socorro
-      <div class="app-release">Versão <span id="appVersion">2027.25</span></div>
+      <div class="app-release">Versão <span id="appVersion">2027.26</span></div>
     </footer>
   </main>
   <dialog id="updateDialog" aria-labelledby="updateTitle" aria-describedby="updateText updateWarning">
@@ -200,17 +213,17 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript>Ative o JavaScript no navegador para usar a escala.</noscript>
-  <script src="config-escala.js?v=202725"></script>
-  <script src="rede.js?v=202725"></script>
-  <script src="dados.js?v=202725"></script>
-  <script src="agenda.js?v=202725"></script>
-  <script src="coordenacao.js?v=202725"></script>
-  <script src="importar-equipe.js?v=202725"></script>
-  <script src="planilha-equipe.js?v=202725"></script>
-  <script src="qrcode.js?v=202725"></script>
-  <script src="painel.js?v=202725"></script>
-  <script src="guia.js?v=202725"></script>
-  <script src="presencial.js?v=202725"></script>
-  <script src="escala-planilha.js?v=202725"></script>
+  <script src="config-escala.js?v=202726"></script>
+  <script src="rede.js?v=202726"></script>
+  <script src="dados.js?v=202726"></script>
+  <script src="agenda.js?v=202726"></script>
+  <script src="coordenacao.js?v=202726"></script>
+  <script src="importar-equipe.js?v=202726"></script>
+  <script src="planilha-equipe.js?v=202726"></script>
+  <script src="qrcode.js?v=202726"></script>
+  <script src="painel.js?v=202726"></script>
+  <script src="guia.js?v=202726"></script>
+  <script src="presencial.js?v=202726"></script>
+  <script src="escala-planilha.js?v=202726"></script>
 </body>
 </html>

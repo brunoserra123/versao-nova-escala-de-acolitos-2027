@@ -15,6 +15,14 @@
     b.type='button';b.onclick=acao;return b;
   }
   const dica=texto=>el('p','pr-dica',texto);
+  function prepararAjuda(){
+    const abrir=document.getElementById('ajudaPrimeiroQR'),passos=document.getElementById('passosPrimeiroQR');
+    if(!abrir||!passos)return;
+    abrir.onclick=()=>{
+      passos.hidden=!passos.hidden;
+      abrir.setAttribute('aria-expanded',String(!passos.hidden));
+    };
+  }
   function conferencia(numero){
     const box=el('div','pr-conferencia');
     const valor=el('strong','',numero);
@@ -76,10 +84,10 @@
 
   let aberto=false;
   function abrir({db,aoFechar}){
-    if(aberto||!db.googleConfirmado)return;
+    if(aberto||!(db.googleConfirmado===true||db.podeUsarQR===true))return;
     aberto=true;
     const janela=el('dialog','pr-janela'),topo=el('div','sheet-head'),corpo=el('div','pr-corpo');
-    const titulo=el('h2','','QR presencial'),x=botao('×',()=>sair(),'iconbutton');
+    const titulo=el('h2','','QR Code de primeiro acesso'),x=botao('×',()=>sair(),'iconbutton');
     x.setAttribute('aria-label','Fechar');titulo.id='presencialTitulo';
     janela.setAttribute('aria-labelledby',titulo.id);
     topo.append(titulo,x);janela.append(topo,corpo);document.body.append(janela);
@@ -100,7 +108,7 @@
       ui.mostrar(titulo,dica(texto),...botoes);
     }
     function falhou(e){
-      if(e.status===401)return concluir('Sessão encerrada','Entre novamente com a conta Google do titular.',false);
+      if(e.status===401)return concluir('Sessão encerrada','Entre novamente com sua conta autorizada para usar o QR Code.',false);
       if(fase==='autorizando'&&e.status===409){
         concluir('Não foi possível autorizar',e.message);
       }else if(fase==='autorizado'||fase==='autorizando'){
@@ -140,12 +148,12 @@
         try{
           new window.QRCode(figura,{text:destino+ticket,width:530,height:530,correctLevel:window.QRCode.CorrectLevel.M});
           figura.removeAttribute('title');
-          figura.setAttribute('role','img');figura.setAttribute('aria-label','QR Code de primeiro acesso presencial');
+          figura.setAttribute('role','img');figura.setAttribute('aria-label','QR Code de primeiro acesso');
         }catch{
           db.cancelarQR(ticket).catch(()=>{});
           return concluir('QR indisponível','Atualize a página e tente de novo.',false);
         }
-        ui.mostrar('Mostre à pessoa ao seu lado',dica('Peça que ela leia o QR com a câmera e informe o nome e a função. Vale para uma pessoa por vez.'),figura,botao('Cancelar convite',()=>decidir(false),'outline'));
+        ui.mostrar('Mostre à pessoa ao seu lado',dica('Peça que ela aponte a câmera do celular para este QR Code e abra o link. Cada convite vale para uma pessoa.'),figura,botao('Cancelar convite',()=>decidir(false),'outline'));
       }else if(fase==='aguardando'){
         const pessoa=el('div','pr-pessoa');
         pessoa.append(el('strong','',nome),el('span','pr-selo',tipo==='acolito'?'Acólito':'Coroinha'));
@@ -179,7 +187,7 @@
     function limpar(){ui.parar();raiz.hidden=true;raiz.replaceChildren();ticket='';}
     function erro(e){
       ui.parar();
-      ui.mostrar('Peça ajuda ao titular',dica(temporario(e)?'Confira a conexão e pergunte ao titular se o acesso foi liberado antes de tentar novamente.':e.message));
+      ui.mostrar('Fale com quem mostrou o QR Code',dica(temporario(e)?'Confira a conexão e pergunte se seu acesso foi liberado antes de tentar novamente.':e.message));
     }
     function entregue(codigo){
       ui.parar();
@@ -214,7 +222,7 @@
     }
     function aguardar({numero,recibo,segundos}){
       ticket='';
-      ui.mostrar('Mostre este número ao titular',conferencia(numero),dica('Espere a autorização com esta página aberta. Seu código pessoal aparecerá aqui.'));
+      ui.mostrar('Mostre este número ao administrador',conferencia(numero),dica('Confira se os quatro dígitos são iguais nos dois celulares. Mantenha a página aberta até receber seu código pessoal.'));
       ui.contar(segundos);
       ui.acompanhar(()=>db.retirarQR(recibo),dados=>{
         if(dados.situacao==='entregue')entregue(dados.codigo);
@@ -222,7 +230,7 @@
         else erro({status:409,message:'O convite expirou. Peça um novo QR.'});
       },erro);
     }
-    if(!chave(ticket))return ui.mostrar('QR incompleto',dica('Aponte a câmera para o QR no celular do titular e abra o link completo.'));
+    if(!chave(ticket))return ui.mostrar('QR incompleto',dica('Aponte a câmera para o QR Code no celular do Bruno ou do acólito administrador autorizado e abra o link completo.'));
     const grupoNome=el('div'),nome=el('input','field'),rotulo=el('label','fieldlabel','Nome e sobrenome');
     rotulo.htmlFor=nome.id='presencialNome';nome.maxLength=60;nome.autocapitalize='words';nome.autocomplete='off';
     nome.spellcheck=false;nome.placeholder='Ex. Maria Clara';grupoNome.append(rotulo,nome);
@@ -256,8 +264,8 @@
         else erro(e);
       }finally{travar(false);}
     });
-    ui.mostrar('Primeiro acesso',dica('Preencha seus dados ao lado do titular da escala. Ele vai conferir seu pedido pessoalmente.'),grupoNome,grupoTipo,enviar,
+    ui.mostrar('Primeiro acesso por QR Code',dica('Só o Bruno ou um acólito administrador autorizado por ele pode mostrar o QR Code e liberar seu acesso.'),grupoNome,grupoTipo,enviar,
       dica('Ao marcar uma missa, seu nome aparecerá na escala da equipe.'));
   }
-  window.presencialEscala=Object.freeze({abrir,receber});
+  window.presencialEscala=Object.freeze({prepararAjuda,abrir,receber});
 })();
