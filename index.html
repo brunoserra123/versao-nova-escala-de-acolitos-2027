@@ -12,8 +12,10 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="marca.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="escala.css?v=202723">
-  <link rel="stylesheet" href="coordenacao.css?v=202723">
+  <link rel="stylesheet" href="escala.css?v=202724">
+  <link rel="stylesheet" href="coordenacao.css?v=202724">
+  <link rel="stylesheet" href="painel.css?v=202724">
+  <link rel="stylesheet" href="guia.css?v=202724">
 </head>
 <body>
   <a href="#calendario" class="skip">Ir para os horários</a>
@@ -88,13 +90,21 @@
         <p id="hint">Toque nos horários para marcar suas missas.</p>
       </div>
     </section>
+    <div class="guia-atalhos">
+      <div class="guia-dica" id="guiaDica" hidden>
+        <span>Primeira vez aqui? Veja o passo a passo.</span>
+        <button type="button" id="guiaPular">Agora não</button>
+      </div>
+      <button type="button" id="openPanel" aria-haspopup="dialog" hidden><i data-icon="table"></i>Painel</button>
+      <button type="button" id="openGuide" aria-haspopup="dialog"><i data-icon="info"></i>Como usar</button>
+    </div>
     <div class="meta">
       <button id="demo"><i data-icon="info"></i><span id="demoText">Prévia 2027 · Dados de exemplo</span></button>
       <button id="goCoord"><i data-icon="settings"></i>Coordenação</button>
       <button id="generateCodes" hidden><i data-icon="people"></i>Gerador de códigos</button>
       <button type="button" id="logout" hidden><i data-icon="logout"></i>Sair</button>
     </div>
-    <section id="accountLinkCard" class="google-prompt" aria-label="Vínculo com Google" hidden></section>
+
     <button type="button" id="reviewGoogle" aria-haspopup="dialog" hidden>
       <i data-icon="link"></i>Contas Google
       <span id="reviewGoogleBadge" role="status" aria-live="polite" aria-atomic="true"></span>
@@ -122,6 +132,7 @@
     </section>
     <div id="syncStatus" class="sync" role="status" hidden></div>
     <section class="next" id="nextService" aria-label="Minha próxima missa" hidden></section>
+    <section id="accountLinkCard" class="google-prompt" aria-label="Vínculo com Google" hidden></section>
     <div class="columns">
       <section id="calendario" aria-label="Horários das missas">
         <div class="toolbar">
@@ -137,6 +148,12 @@
           <button data-filter="sunday" aria-pressed="false">Domingos</button>
           <button data-filter="all" aria-pressed="false">Todos os dias</button>
           <button id="quickRepeat" aria-label="Repetir horário" title="Repetir horário"><i data-icon="repeat"></i></button>
+        </div>
+        <div class="availability">
+          <button type="button" id="onlyOpen" aria-pressed="false" aria-controls="days">
+            <span aria-hidden="true"><i data-icon="check"></i></span>Com vagas
+          </button>
+          <span id="openCount" aria-live="polite" aria-atomic="true"></span>
         </div>
         <div id="days"></div>
       </section>
@@ -155,7 +172,7 @@
     </div>
     </div>
     <footer>Paróquia Nossa Senhora do Perpétuo Socorro
-      <div class="app-release">Versão <span id="appVersion">2027.23</span></div>
+      <div class="app-release">Versão <span id="appVersion">2027.24</span></div>
     </footer>
   </main>
   <dialog id="updateDialog" aria-labelledby="updateTitle" aria-describedby="updateText updateWarning">
@@ -180,13 +197,16 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript>Ative o JavaScript no navegador para usar a escala.</noscript>
-  <script src="config-escala.js?v=202723"></script>
-  <script src="rede.js?v=202723"></script>
-  <script src="dados.js?v=202723"></script>
-  <script src="agenda.js?v=202723"></script>
-  <script src="coordenacao.js?v=202723"></script>
-  <script src="importar-equipe.js?v=202723"></script>
-  <script src="planilha-equipe.js?v=202723"></script>
-  <script src="escala-planilha.js?v=202723"></script>
+  <script src="config-escala.js?v=202724"></script>
+  <script src="rede.js?v=202724"></script>
+  <script src="dados.js?v=202724"></script>
+  <script src="agenda.js?v=202724"></script>
+  <script src="coordenacao.js?v=202724"></script>
+  <script src="importar-equipe.js?v=202724"></script>
+  <script src="planilha-equipe.js?v=202724"></script>
+  <script src="qrcode.js?v=202724"></script>
+  <script src="painel.js?v=202724"></script>
+  <script src="guia.js?v=202724"></script>
+  <script src="escala-planilha.js?v=202724"></script>
 </body>
 </html>

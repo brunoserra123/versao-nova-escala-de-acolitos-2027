@@ -95,6 +95,17 @@
         throw erro;
       }
       if(fundo&&emEdicao())return false;
+      if(acao==='resumoMes'||acao==='presenca'){
+        if(identidade!==sessao||!estado?.coord||estado.nome!==body.nomeEsperado)
+          throw Error('Confira sua sessão.');
+        if(acao==='resumoMes'){
+          if(result.mes!==body.mes||!Array.isArray(result.ativos)||!Array.isArray(result.missas)||
+            !Number.isSafeInteger(result.pendentes)||result.missas.some(m=>!m.chave.startsWith(body.mes+'-')||!Array.isArray(m.equipe)))
+            throw Error('Dados do mês incompletos.');
+        }else if(result.salvo!==true||result.chave!==body.chave||result.nome!==body.nome||result.presente!==body.presente)
+          throw Error('Confira a chamada.');
+        return result;
+      }
       if(acao==='historico'){
         if(anterior!==estado||identidade!==sessao||!estado?.coord||result.nome!==body.nome||!Array.isArray(result.historico))
           throw Error('Confira o nome e atualize a escala.');
@@ -295,6 +306,15 @@
     definirLimite:limiteDiario=>{
       if(!online||!estado?.coord||!sessao)throw Error('Acesso da coordenação.');
       return solicitar('limiteDiario',{limiteDiario,versao:estado.versao,nomeEsperado:estado.nome});
+    },
+    resumoMes:mes=>{
+      if(!online||!estado?.coord||!sessao)throw Error('Acesso da coordenação.');
+      return solicitar('resumoMes',{mes,nomeEsperado:estado.nome});
+    },
+    presenca:(chave,nome,presente,anterior)=>{
+      if(!online||!estado?.coord||!sessao)throw Error('Acesso da coordenação.');
+      if(![true,false,null].includes(presente)||![true,false,null].includes(anterior))throw Error('Confira a chamada.');
+      return solicitar('presenca',{chave,nome,presente,anterior,nomeEsperado:estado.nome});
     },
     historico:nome=>{
       if(!online||!estado?.coord||!sessao)throw Error('Acesso da coordenação.');

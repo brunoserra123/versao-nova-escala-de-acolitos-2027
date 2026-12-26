@@ -687,3 +687,69 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
   #reviewGoogle{padding:10px;gap:6px}
   #reviewGoogle.has-pending #reviewGoogleBadge{font-size:.78rem;padding:4px 8px}
 }
+
+/* Horários para o participante */
+#filters{margin-bottom:2px}
+.availability{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+#onlyOpen{display:inline-flex;align-items:center;gap:9px;flex:none;color:#31534a;font-size:.91rem;padding-inline:3px 10px}
+#onlyOpen>span{display:grid;place-items:center;width:19px;height:19px;border:1.5px solid #79988e;background:white;border-radius:6px}
+#onlyOpen .ico{width:15px;height:15px;stroke-width:3;color:white;visibility:hidden}
+#onlyOpen[aria-pressed=true]{color:var(--accent)}
+#onlyOpen[aria-pressed=true]>span{background:var(--accent);border-color:var(--accent)}
+#onlyOpen[aria-pressed=true] .ico{visibility:visible}
+#openCount{color:#47645a;font-size:.875rem;line-height:1.25;text-align:right;font-variant-numeric:tabular-nums}
+.slot[data-vagas] .time+.slot-sub{color:#135942;font-weight:600}
+.slot[data-vagas=ultima]{background:#fffaf0;border-color:#e3cb92}
+.slot[data-vagas=ultima] .time+.slot-sub{color:#845005;font-weight:680}
+#nextService{position:relative;background:linear-gradient(105deg,#e4f4eb,#f3faf5);border-color:#bddcca;box-shadow:0 2px 8px #16483708}
+#nextService .date-tile{background:var(--green);color:white;border:none;min-width:55px;height:59px}
+.next-info{gap:3px}
+.next-label,.next-actions,.add-calendar,.swap-whatsapp,.calendar-link{display:flex;align-items:center;gap:8px}
+.next-label{flex-wrap:wrap;gap:3px 10px}
+.next-label span:first-child{color:#245443;font-weight:630}
+.next-label .countdown{display:inline-block;border-radius:20px;padding:3px 9px;background:#cfebdb;color:#154d42;font-size:.8rem;font-weight:700;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.next-actions{justify-content:flex-end;flex-wrap:wrap}
+.next-info strong{color:#103e32}
+.add-calendar,.swap-whatsapp,.calendar-link{justify-content:center}
+.add-calendar .ico,.swap-whatsapp .ico{height:18px;width:18px}
+.next-actions .add-calendar{background:var(--green);border-color:var(--green);color:white}
+.next-actions .add-calendar:hover{background:#0c473b}
+#sheetBody .choice-actions .add-calendar{flex-basis:100%;margin-top:0;color:var(--accent);background:#eef8f2;border:1px solid #d6ebde;grid-column:1/-1}
+#sheetBody .choice-actions .add-calendar:hover{background:#e1f3e8}
+#sheetBody .choice-actions button:first-child:nth-last-child(4){background:white;color:var(--accent)}
+#sheetBody .choice-actions button:first-child:nth-last-child(5){background:#e9f5ee;color:#124d40}
+#sheetBody .swap-whatsapp{background:#087650;margin-top:18px}
+#sheetBody .calendar-link{text-decoration:none;border-radius:10px}
+#sheetBody a.calendar-link{margin-top:18px}
+#sheetBody .draft{font:inherit;line-height:1.45;border-radius:12px;color:var(--ink)}
+@media(max-width:780px){
+  #nextService{flex-wrap:wrap;gap:11px;padding:14px}
+  #nextService .next-info{flex:1 1 210px}
+  .next-actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .next-actions .outline{width:100%;padding:9px 10px;font-size:.9rem;min-height:44px}
+  .next-info strong{font-size:1.08rem}
+  #nextService .date-tile{min-width:50px;height:54px}
+  #openCount{font-size:.83rem}
+  .slot-sub{line-height:1.22;font-size:.82rem}
+  .slot{min-height:70px}
+  #hint{text-wrap:pretty}
+}
+@media(max-width:500px){
+  #nextService .date-tile{display:none}
+  .next-label{justify-content:space-between}
+  .next-label .countdown{font-size:.76rem}
+  .next-actions .outline{font-size:.84rem;padding-inline:7px;gap:5px}
+  #sheetBody .choice-actions:has(>button:nth-child(4):last-child){display:flex}
+  #sheetBody .choice-actions:has(>button:nth-child(4):last-child) button{width:auto}
+  #sheetBody .choice-actions button{min-height:44px}
+}
+@media(max-width:380px){
+  .wrap{width:calc(100% - 24px)}
+  #nextService{padding:12px}
+  .next-actions .add-calendar .ico{display:none}
+  .next-actions .outline{font-size:.82rem}
+  #onlyOpen{font-size:.84rem;padding-right:4px}
+  #openCount{font-size:.79rem}
+  .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .slot{padding:10px 11px}
+}

@@ -51,6 +51,7 @@ function startMonth(now=A.localNow()){
 let people=db.nomes(), grade=db.grade(),busy=false,offline=false;
 const profileKey='perpetuo-socorro:escala-mobile:demonstracao:v1:nome';
 let month=startMonth(), filter='weekend', user='Bruno', groups=[],slots=[],mine=[],timer,installEvent;
+let somenteVagas=false,oferecerGoogle=false;
 if(shared)user='';
 else try { const saved=localStorage.getItem(profileKey);if(saved===''||people.includes(saved)) user=saved; } catch {}
 const icons={
@@ -222,6 +223,8 @@ async function conferirPedidos(){
   }finally{consultandoPedidos=false;}
 }
 function clearSessionView(){
+  window.painelEscala?.fechar();
+  window.guiaEscala?.fechar();
   close();
   for(const d of [...document.querySelectorAll('dialog.coord-dialog[open]')].reverse()){
     d.close();d.remove();
@@ -234,6 +237,7 @@ function clearSessionView(){
   $('manageMine').textContent='Gerenciar minhas missas';
   syncNote('');
   month=startMonth();filter='weekend';slots=[];groups=[];mine=[];
+  somenteVagas=false;oferecerGoogle=false;dispensadoGoogle='';
 }
 function updateShared(signedOut=false){
   const next=signedOut?'':db.nome;
@@ -275,7 +279,7 @@ async function entrarGoogle(){
   }catch(err){aviso.className='';aviso.textContent=err.message;}
   finally{travarEntrada(false);}
 }
-async function sync(acao,operacao,msg,confirmou){
+async function sync(acao,operacao,msg,confirmou,inscricao=false){
   if(busy)return notify('Aguarde a atualização da escala.');
   travarEntrada(true);
   const before=user;
@@ -302,6 +306,7 @@ async function sync(acao,operacao,msg,confirmou){
       $('invite').value='';$('loginStatus').textContent='';close();
       if(online)$('loginStatus').className='';
     }
+    if(online&&inscricao&&before===db.nome&&confirmou())oferecerGoogle=true;
     updateShared(acao==='sair');
     if(online&&acao==='entrar'&&db.coord&&codigo)showPersonalCode(user,codigo,true);
     if(msg&&user)notify(online?msg:msg+' · Confirmado no teste');
@@ -421,6 +426,12 @@ function limiteAtingido(s,origem){
 }
 const lotada=s=>s.limite!=null&&s.names.length>=s.limite;
 const ocupacao=s=>s.limite==null?'Sem limite':s.names.length+' de '+s.limite+(lotada(s)?' · Lotada':'');
+const disponivelParaMim=s=>!selected(s)&&!lotada(s)&&!limiteAtingido(s);
+function vagasLivres(s){
+  if(s.limite==null)return 'Sem limite';
+  const n=s.limite-s.names.length;
+  return n<=0?'Lotada':n===1?'1 vaga livre':n+' vagas livres';
+}
 function campoFuncao(s){
   const sel=el('select','field');sel.id='minhaFuncao';
   const label=el('label','fieldlabel','Função (opcional)');label.htmlFor=sel.id;
@@ -452,7 +463,7 @@ function change(remove,add,msg,undoable=true,escolhas){
         Object.entries(escolhas||{}).every(([key,funcao])=>
           inscrito(key)&&(registros.get(key).funcoes?.[user]||'')===funcao);
     };
-    return sync('marcar',()=>db.marcar(remove,add,escolhas),msg,confirmou);
+    return sync('marcar',()=>db.marcar(remove,add,escolhas),msg,confirmou,add.length>0&&!remove.length);
   }
   try{
     const old=db.ler(),next=A.change(old,user,remove,add,undefined,escolhas,db.limiteDiario),priorUser=user;
@@ -475,7 +486,7 @@ function dayCard(group){
   const first=group[0],card=el('article','day'),head=el('div','day-head'), grid=el('div','slots');
   const heading=el('h3','',first.day);
   if(first.key.slice(0,10)===A.localNow().slice(0,10))heading.append(el('span','today','Hoje'));
-  const team=button('',()=>showTeam(group),'team');
+  const team=button('',()=>showTeam(groups.find(g=>g[0].date===first.date)||group),'team');
   team.append(icon('people'),el('span','','Equipe'),icon('right'));
   team.setAttribute('aria-label','Ver equipe de '+first.day+', '+first.date.slice(0,5));
   head.append(dateTile(first),heading,team);card.append(head,grid);
@@ -485,8 +496,11 @@ function dayCard(group){
     const cheia=lotada(s),vagas=ocupacao(s);
     const diario=!checked&&!cheia&&limiteAtingido(s);
     b.disabled=diario||(cheia&&!checked);
-    const resumo=diario?'Limite diário':s.limite!=null?vagas:s.label||(checked?'Marcada':s.names.length?serverCount(s.names.length):'Sem equipe');
-    b.setAttribute('aria-label',when(s)+(checked?', marcada':diario?', limite diário atingido':cheia?'':', disponível')+', '+(s.limite!=null?vagas:serverCount(s.names.length)));
+    const resumo=diario?'Limite diário':s.limite!=null?(checked?vagas:vagasLivres(s)):
+      s.label||(checked?'Marcada':s.names.length?serverCount(s.names.length):'Sem equipe');
+    if(!checked&&!b.disabled&&s.limite!=null)b.dataset.vagas=s.limite-s.names.length===1?'ultima':'livres';
+    b.setAttribute('aria-label',when(s)+(checked?', marcada':diario?', limite diário atingido':cheia?'':', disponível')+', '+
+      (s.limite!=null?vagasLivres(s)+', '+vagas:serverCount(s.names.length)));
     const line=el('span','time');line.append(el('strong','',s.time));
     if(!b.disabled)line.append(icon(checked?'check':'plus'));
     b.append(line,el('span','slot-sub',resumo));
@@ -506,6 +520,7 @@ function choiceRow(s,full){
     if(s.modoFuncoes==='pessoa')acts.append(button('Minha função',()=>minhaFuncao(s,true),'outline'));
     acts.append(button('Trocar',()=>swap(s),'outline'),button('Pedir troca',()=>requestSwap(s),'outline'),
       button('Desmarcar',()=>toggle(s),'quiet red'));
+    acts.append(acaoCalendario(s,openMine));
     item.append(acts);
   }else{
     const edit=button('',openMine,'iconbutton');edit.setAttribute('aria-label','Gerenciar '+when(s));edit.append(icon('right'));item.append(edit);
@@ -526,7 +541,7 @@ function requestSwap(s){
   const message='Oi, pessoal! Aqui é '+user+'. Alguém pode me substituir na missa de '+when(s).toLowerCase()+'?'+role+' Por favor, me avise para combinarmos com a coordenação. Obrigado!';
   const draft=el('textarea','field draft');draft.value=(online?'[Escala 2027] ':'[Teste da escala] ')+message;
   draft.setAttribute('aria-label','Mensagem para pedir troca');
-  const note=el('p','explain','Sua inscrição continua marcada. A mensagem só será enviada se você colar e enviar no WhatsApp.');
+  const note=el('p','explain','Sua inscrição continua marcada. Confira a mensagem e escolha a conversa no WhatsApp. Só você confirma o envio.');
   note.setAttribute('role','status');
   const copy=button('Copiar mensagem',async()=>{
     try{
@@ -535,26 +550,101 @@ function requestSwap(s){
     }catch{
       draft.focus();draft.select();note.textContent='Selecione e copie a mensagem acima.';
     }
-  },'cta');
-  body.append(draft,note,copy,button('Voltar',openMine,'outline'));
+  },'outline');
+  const whats=button('',()=>{
+    const texto=draft.value.trim();
+    if(!texto){draft.focus();note.textContent='Escreva a mensagem para pedir a troca.';return;}
+    try{window.open('https://wa.me/?text='+encodeURIComponent(texto),'_blank','noopener,noreferrer');}
+    catch{note.textContent='Copie a mensagem e cole na conversa do WhatsApp.';}
+  },'cta swap-whatsapp');
+  whats.append(icon('chat'),el('span','','Abrir WhatsApp'));
+  body.append(draft,note,whats,copy,button('Voltar',openMine,'quiet full'));
+}
+// Cada data vem do relógio da paróquia. A agenda recebe horários UTC, inclusive fora de Brasília.
+function instanteMissa(key){
+  const base=Date.parse(key.replace(' ','T')+':00Z');
+  const local=Date.parse(A.localNow(new Date(base)).replace(' ','T')+':00Z');
+  return base+(base-local);
+}
+function contagemMissa(key,now){
+  const minutos=Math.max(0,Math.round((instanteMissa(key)-instanteMissa(now))/60000));
+  if(!minutos)return 'Começa agora';
+  const dias=Math.floor(minutos/1440),horas=Math.floor(minutos/60)%24,min=minutos%60;
+  if(dias)return (dias===1?'Falta 1 dia':'Faltam '+dias+' dias')+(horas?' e '+horas+' h':'');
+  if(horas)return (horas===1&&!min?'Falta ':'Faltam ')+horas+' h'+(min?' '+min+' min':'');
+  return (min===1?'Falta ':'Faltam ')+min+' min';
+}
+function dadosAgenda(s){
+  const utc=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+  const inicio=instanteMissa(s.key);
+  const titulo=(online?'':'[Teste] ')+'Missa · Escala do Altar';
+  const local='Paróquia Nossa Senhora do Perpétuo Socorro';
+  const descricao=(s.funcoes[user]?'Função: '+s.funcoes[user]+'. ':'')+'Confira a escala antes de sair.';
+  const de=utc(inicio),ate=utc(inicio+3600000);
+  const escapar=t=>t.replace(/\\/g,'\\\\').replace(/\r\n?|\n/g,'\\n').replace(/[,;]/g,'\\$&');
+  // O limite de 75 é em bytes. Nunca separar os bytes de um acento em duas linhas.
+  const utf8=new TextEncoder();
+  const dobrar=linha=>{
+    let saida='',n=0;
+    for(const ch of linha){
+      const bytes=utf8.encode(ch).length;
+      if(n+bytes>75){saida+='\r\n ';n=1;}
+      saida+=ch;n+=bytes;
+    }
+    return saida;
+  };
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Escala do Altar//Missas//PT-BR',
+    'CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+(online?'missa-':'exemplo-')+de+'@brunoserra123.github.io',
+    'DTSTAMP:'+utc(Date.now()),'DTSTART:'+de,'DTEND:'+ate,'SUMMARY:'+escapar(titulo),
+    'LOCATION:'+escapar(local),'DESCRIPTION:'+escapar(descricao),'END:VEVENT','END:VCALENDAR','']
+    .map(dobrar).join('\r\n');
+  const google='https://calendar.google.com/calendar/render?'+new URLSearchParams({
+    action:'TEMPLATE',text:titulo,dates:de+'/'+ate,location:local,details:descricao,ctz:'America/Sao_Paulo'
+  });
+  return {ics,google};
+}
+function calendarioMissa(s,voltar){
+  dialog('Adicionar ao calendário');
+  const {ics,google}=dadosAgenda(s);
+  const agenda=el('a','cta calendar-link','Google Agenda');
+  agenda.href=google;agenda.target='_blank';agenda.rel='noopener noreferrer';agenda.referrerPolicy='no-referrer';
+  const arquivo=button('Baixar arquivo .ics',()=>{
+    const a=el('a'),url=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));
+    a.href=url;a.download='missa-'+s.key.replace(' ','-').replace(':','h')+'.ics';
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  },'outline calendar-link');
+  body.append(el('h3','',when(s)),el('p','muted','Horário de Brasília · Duração sugerida de 1 hora.'),
+    el('p','explain','Abra o evento no Google Agenda ou importe o arquivo no calendário do celular. Se trocar ou desmarcar a missa, atualize também o evento.'),
+    agenda,arquivo,button('Voltar',voltar,'quiet full'));
+}
+function acaoCalendario(s,voltar){
+  const b=button('',()=>calendarioMissa(s,voltar),'outline add-calendar');
+  b.append(icon('calendar'),el('span','','Adicionar ao calendário'));
+  b.setAttribute('aria-label','Adicionar ao calendário · '+when(s));
+  return b;
 }
 function showNext(rows,now){
   const box=$('nextService');box.replaceChildren();box.hidden=true;
   if(!user)return;
   const key=rows.filter(r=>String(r.acolitos||'').split(',').some(n=>n.trim()===user))
-    .map(r=>r.data.split('/').reverse().join('-')+' '+r.horario).filter(k=>k>=now&&(!online||k.startsWith('2027-'))).sort()[0];
+    .map(r=>r.data.split('/').reverse().join('-')+' '+r.horario).filter(k=>k>now&&(!online||k.startsWith('2027-'))).sort()[0];
   if(!key)return;
   const ref=key.slice(0,7);
   const s=(ref===month?slots:A.daysOfMonth(ref,grade,rows,now).flat()).find(s=>s.key===key);
   if(!s)return;
-  const info=el('div','next-info');
-  info.append(el('span','','Sua próxima missa'),el('strong','',when(s)),el('small','',s.funcoes[user]||(s.modoFuncoes==='coordenacao'?'Função a definir':'Decidir na hora')));
+  const info=el('div','next-info'),cabecalho=el('div','next-label');
+  cabecalho.append(el('span','','Sua próxima missa'),el('span','countdown',contagemMissa(s.key,now)));
+  info.append(cabecalho,el('strong','',when(s)),el('small','',s.funcoes[user]||(s.modoFuncoes==='coordenacao'?'Função a definir':'Decidir na hora')));
   const manage=button('Ver detalhes',()=>{month=ref;render();openMine();},'outline');
-  box.append(dateTile(s),info,manage);
+  const acoes=el('div','next-actions');
+  acoes.append(acaoCalendario(s,close),manage);
+  box.append(dateTile(s),info,acoes);
   box.hidden=false;
 }
 function render(){
   if(shared&&!user)return;
+  atalhos();
   const now=A.localNow(),current=startMonth(now),last=online&&month==='2027-12';
   const rows=db.ler();
   porDia=new Map();
@@ -564,7 +654,7 @@ function render(){
       porDia.set(dia,(porDia.get(dia)||0)+1);
     }
   }
-  groups=A.daysOfMonth(month,grade,rows,now);slots=groups.flat();mine=slots.filter(selected);
+  groups=A.daysOfMonth(month,grade,rows,now+':00');slots=groups.flat();mine=slots.filter(selected);
   showNext(rows,now);
   $('username').textContent=user?user.split(' ')[0]:'Visitante';
   $('profile').setAttribute('aria-label',(user||'Visitante')+(shared?'. Minha conta':'. Trocar de nome'));
@@ -575,16 +665,23 @@ function render(){
   $('hint').textContent=user?(db.limiteDiario?'Até '+db.limiteDiario+(db.limiteDiario===1?' missa':' missas')+' por dia. Para mudar o horário, use Trocar em Minhas missas.':'Toque nos horários para marcar suas missas.'):'Escolha seu nome para marcar uma missa.';
   $('demoText').textContent=shared?(online?'Escala 2027':'Teste compartilhado')+' · '+(db.coord?'Coordenação':'Participante'):db.persistente?'Prévia 2027 · Dados de exemplo':'Prévia temporária · Sem gravação';
   for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',String(filter===b.dataset.filter));
-  const visible=groups.filter(([s])=>filter==='all'||(filter==='weekend'?s.weekend:s.dayIndex===0));
+  const periodo=groups.filter(([s])=>filter==='all'||(filter==='weekend'?s.weekend:s.dayIndex===0));
+  const livres=periodo.map(g=>g.filter(disponivelParaMim)).filter(g=>g.length);
+  const total=livres.reduce((n,g)=>n+g.length,0);
+  const visible=somenteVagas?livres:periodo;
+  $('onlyOpen').setAttribute('aria-pressed',String(somenteVagas));
+  const disponiveis=total===0?'Nenhum horário disponível':total===1?'1 horário disponível':total+' horários disponíveis';
+  if($('openCount').textContent!==disponiveis)$('openCount').textContent=disponiveis;
   const days=$('days');
   const focus=document.activeElement?.dataset?.slot;
   days.replaceChildren(...visible.map(dayCard));
   if(focus)days.querySelector('[data-slot="'+focus+'"]')?.focus({preventScroll:true});
   if(!visible.length){
     const box=el('div','panel no-slots');
-    box.append(el('p','','Não há mais missas neste mês com esse filtro.'));
+    box.append(el('p','',somenteVagas&&periodo.length?'Nenhum horário livre para você neste período. Confira suas inscrições em Minhas missas ou veja os outros horários.':'Não há mais missas neste mês com esse filtro.'));
     if(!last)box.append(button('Ver próximo mês',()=>jump(1),'cta'));
-    if(groups.length)box.append(button('Ver todos os dias',()=>{filter='all';render();},'outline'));
+    if(somenteVagas&&periodo.length)box.append(button('Mostrar todos os horários',()=>{somenteVagas=false;render();},'outline'));
+    else if(groups.length)box.append(button('Ver todos os dias',()=>{filter='all';somenteVagas=false;render();},'outline'));
     days.append(box);
   }
   $('countPill').hidden=!mine.length;$('countPill').textContent=$('sideCount').textContent=mine.length;
@@ -714,7 +811,9 @@ function rotuloAcesso(membro,base,tag,classe=''){
 function atualizarVinculos(){
   const painel=$('accountLinkCard'),fila=$('reviewGoogle');
   if(!painel||!fila)return;
-  const estado=meuVinculo()||'';
+  // A pessoa pode sempre iniciar o vínculo em Minha conta, mesmo antes de marcar uma missa.
+  const atual=meuVinculo()||'';
+  const estado=atual==='disponivel'&&!oferecerGoogle?'':atual;
   painel.hidden=!estado||estado===dispensadoGoogle||estado==='aprovado';
   if(painel.dataset.estado!==estado){
     if(estado==='aprovado'&&painel.dataset.estado==='pendente')notify('Vínculo aprovado. Você pode entrar com Google ou código.');
@@ -884,6 +983,71 @@ function limiteDiario(){
   body.append(label,campo,ajuda,aviso,gravar,button('Voltar ao painel',()=>{if(!busy)coord();},'outline'));
   validar();
 }
+// Apenas o painel de demonstração mantém uma chamada local, em chave separada.
+const chaveDemoChamada='perpetuo-socorro:escala-mobile:demonstracao:v1:chamada';
+let chamadaDemo={};
+function lerChamadaDemo(){
+  try{
+    const dados=JSON.parse(window.localStorage.getItem(chaveDemoChamada)||'{}');
+    if(dados&&typeof dados==='object')chamadaDemo=dados;
+  }catch{}
+  return chamadaDemo;
+}
+function resumoDemo(mes){
+  const membros=db.nomes(),chamada=lerChamadaDemo();
+  const missas=A.daysOfMonth(mes,db.grade(),db.ler(),'').flat().map(s=>({
+    chave:s.key,limite:s.limite,equipe:s.names.map(nome=>({
+      nome,funcao:s.funcoes[nome]||'',presente:chamada[s.key]?.[nome]??null
+    }))
+  }));
+  if(db.temExemplos){
+    // Complete somente a prévia da chamada, sem alterar a escala do aparelho.
+    const passadas=missas.filter(m=>m.chave<=A.localNow());
+    if(passadas.length&&!passadas.some(m=>m.equipe.length)){
+      const exemplo=passadas[passadas.length-1];
+      exemplo.equipe=membros.filter(n=>n!=='Bruno').slice(0,3).map(nome=>({
+        nome,funcao:'',presente:chamada[exemplo.chave]?.[nome]??null
+      }));
+    }
+  }
+  return {mes,ativos:membros,pendentes:0,missas};
+}
+async function marcarDemo(chave,nome,presente,anterior){
+  const missa=resumoDemo(chave.slice(0,7)).missas.find(m=>m.chave===chave);
+  const pessoa=missa?.equipe.find(p=>p.nome===nome);
+  if(!pessoa||chave>A.localNow())throw Error('Confira a equipe e o horário.');
+  if(pessoa.presente!==anterior&&pessoa.presente!==presente)
+    throw Object.assign(Error('A presença mudou. Atualize o painel.'),{status:409});
+  chamadaDemo[chave]={...chamadaDemo[chave],[nome]:presente};
+  try{window.localStorage.setItem(chaveDemoChamada,JSON.stringify(chamadaDemo));}catch{}
+}
+function abrirPainel(){
+  if(busy||(shared&&!adminOnline()))return;
+  if(!window.painelEscala)return notify('Atualize a página para abrir o painel.');
+  close();
+  window.painelEscala.abrir({
+    mes:month,agora:()=>A.localNow(),online,
+    grupo:online?linkGrupo:()=>enderecoEquipe.replace('?modo=online&acesso=equipe','?modo=demo'),
+    resumo:async mes=>online?db.resumoMes(mes):resumoDemo(mes),
+    presenca:online?db.presenca:marcarDemo,
+    erro:err=>{
+      if(err.status===401||!db.nome){updateShared(true);$('loginStatus').textContent=err.message;}
+      else notify(err.message);
+    },
+    editar:chave=>{
+      if(chave<=A.localNow())return notify('Esta missa já começou.');
+      month=chave.slice(0,7);render();
+      if(!slots.some(s=>s.key===chave))return notify('Atualize a escala antes de editar.');
+      coord('funcoes',chave);
+    },
+    abrirGrupo:()=>planilhaEquipe('grupo')
+  });
+}
+function atalhos(){
+  const admin=adminOnline()||!shared;
+  if($('openPanel')){$('openPanel').hidden=!admin;$('openPanel').onclick=abrirPainel;}
+  window.guiaEscala?.configurar(admin,online,abrirPainel);
+}
 function historicoPessoa(){
   if(!adminOnline()||busy)return;
   dialog('Histórico por pessoa');
@@ -902,12 +1066,14 @@ function historicoPessoa(){
       const itens=await db.historico(nome);
       if(seq!==consulta||!modal.open||!adminOnline())return;
       const titulo=itens.length===1?'1 missa na escala':itens.length+' missas na escala';
-      lista.replaceChildren(el('h3','',titulo));
+      const confirmadas=itens.filter(i=>i.presente===true).length;
+      lista.replaceChildren(el('h3','',titulo),el('p','muted',confirmadas===1?'1 presença confirmada':confirmadas+' presenças confirmadas'));
       if(!itens.length)lista.append(el('p','muted','Ainda não há missas passadas para este nome.'));
       for(const item of itens){
         const [dia,hora]=item.missa.split(' '),linha=el('div','history-item');
         linha.append(el('strong','',dia.split('-').reverse().join('/')+' às '+hora));
         if(item.funcao)linha.append(el('small','muted',item.funcao));
+        linha.append(el('small','muted',item.presente===true?'Presente':item.presente===false?'Faltou':'Sem chamada'));
         lista.append(linha);
       }
     }catch(err){
@@ -916,7 +1082,7 @@ function historicoPessoa(){
       else lista.replaceChildren(el('p','delete-warning',err.message));
     }
   };
-  body.append(el('p','explain','Conta as missas passadas em que a pessoa estava escalada. A presença não é confirmada pelo app.'),
+  body.append(el('p','explain','A lista inclui inscrições passadas. Confira ou corrija a chamada em Painel → Presença.'),
     label,sel,lista,button('Voltar ao painel',()=>coord(),'outline'));
 }
 function demonstracao(mensagem=''){
@@ -1536,6 +1702,8 @@ function more(){
   const actions=[['people',shared?'Minha conta':'Trocar de nome',chooseName],['repeat','Repetir horário',repeat]];
   if(!shared||db.coord)actions.push(['settings','Coordenação',()=>coord()],['calendar','Relatório do mês',()=>coord('relatorio')]);
   if(online&&user&&db.coord)actions.push(['table','Planilha da equipe',planilhaEquipe],['people',tituloGerador,convites]);
+  if(adminOnline()||!shared)actions.push(['table','Painel da coordenação',abrirPainel]);
+  if(window.guiaEscala)actions.push(['info','Como usar',()=>{close();$('openGuide').click();}]);
   if(titularGoogle())actions.push(['link','Contas Google',()=>listarVinculos()]);
   if(online)actions.push(['repeat','Atualizar escala',()=>{close();return sync('estado',null,'Escala atualizada.');}]);
   if(!shared)actions.push(['download','Usar no celular',install]);
@@ -1555,6 +1723,7 @@ $('openRoster').onclick=planilhaEquipe;
 $('goCoord').onclick=()=>coord();$('demo').onclick=about;
 if($('generateCodes'))$('generateCodes').onclick=convites;
 if($('reviewGoogle'))$('reviewGoogle').onclick=()=>listarVinculos();
+$('onlyOpen').onclick=()=>{somenteVagas=!somenteVagas;render();};
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;render();};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;});
 let consultaEscala=null;

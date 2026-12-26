@@ -42,7 +42,8 @@
         const i = linhas.length;
         const grupo = Array.from({ length: [2, 1, 3, 0][i % 4] },
           (_, j) => ficticios[(2 * i + j) % ficticios.length]);
-        linhas.push({ data, ...missa, acolitos: grupo.join(', ') });
+        linhas.push({ data, ...missa, acolitos: grupo.join(', '),
+          limite:indice===6?4:[3,4,3,null][i%4],modoFuncoes:indice===6?'coordenacao':['coordenacao','pessoa','coordenacao','hora'][i%4] });
       }
     }
     return linhas;
@@ -83,7 +84,11 @@
     return [];
   }
 
+  function limparChamada(){
+    try{window.localStorage.removeItem('perpetuo-socorro:escala-mobile:demonstracao:v1:chamada');}catch{}
+  }
   function limparExemplos() {
+    limparChamada();
     const linhas = ler();
     const reais = new Set(nomesLocais || ['Bruno']);
     for (const registro of linhas) {
@@ -122,6 +127,7 @@
     nomes: () => (nomesLocais || pessoas).slice(),
     grade, ler, salvar, limparExemplos,
     reset() {
+      limparChamada();
       nomesLocais = null;
       salvar(exemplos());
     },
