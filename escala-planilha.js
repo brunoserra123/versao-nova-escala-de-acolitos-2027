@@ -750,7 +750,7 @@ function swap(s){
 }
 function repeat(){
   if(!user)return chooseName();
-  dialog('Repetir horário');
+  dialog('Marcar em outras datas');
   const map=new Map();
   for(const s of slots.filter(s=>!selected(s)&&!lotada(s)&&!limiteAtingido(s))){
     const k=s.day+' às '+s.time;
@@ -1788,7 +1788,7 @@ function install(){
 }
 function more(){
   dialog('Mais opções');
-  const actions=[['people',shared?'Minha conta':'Trocar de nome',chooseName],['repeat','Repetir horário',repeat]];
+  const actions=[['people',shared?'Minha conta':'Trocar de nome',chooseName],['repeat','Marcar em outras datas',repeat]];
   if(!shared||db.coord)actions.push(['settings','Coordenação',()=>coord()],['calendar','Relatório do mês',()=>coord('relatorio')]);
   if(online&&user&&db.coord)actions.push(['table','Planilha da equipe',planilhaEquipe],['people',tituloGerador,convites]);
   if(podeMostrarQR())actions.push(['qr','QR Code · Primeiro acesso',abrirPrimeiroQR]);

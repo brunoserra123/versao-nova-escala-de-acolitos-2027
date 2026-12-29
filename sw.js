@@ -1,17 +1,17 @@
 'use strict';
 
 // Apenas recursos públicos da prévia estática. Ao trocar os arquivos, altere a versão.
-const VERSAO = 'v202727';
+const VERSAO = 'v202728';
 const raiz = new URL('./', self.location.href);
 const prefixo = 'escala-altar-previa:' + encodeURIComponent(raiz.pathname) + ':';
 const cacheDaPrevia = prefixo + VERSAO;
-const config = new URL('config-escala.js?v=202727', raiz).href;
+const config = new URL('config-escala.js?v=202728', raiz).href;
 const arquivos = [
   'index.html', 'manifest.json', 'marca.svg', 'igreja.webp', 'icon-192.png', 'icon-512.png',
-  'escala.css?v=202727', 'coordenacao.css?v=202727', config, 'dados.js?v=202727', 'agenda.js?v=202727',
-  'rede.js?v=202727', 'coordenacao.js?v=202727', 'importar-equipe.js?v=202727',
-  'planilha-equipe.js?v=202727','qrcode.js?v=202727','painel.js?v=202727','painel.css?v=202727',
-  'guia.js?v=202727','guia.css?v=202727','presencial.js?v=202727','presencial.css?v=202727','escala-planilha.js?v=202727'
+  'escala.css?v=202728', 'coordenacao.css?v=202728', config, 'dados.js?v=202728', 'agenda.js?v=202728',
+  'rede.js?v=202728', 'coordenacao.js?v=202728', 'importar-equipe.js?v=202728',
+  'planilha-equipe.js?v=202728','qrcode.js?v=202728','painel.js?v=202728','painel.css?v=202728',
+  'guia.js?v=202728','guia.css?v=202728','presencial.js?v=202728','presencial.css?v=202728','escala-planilha.js?v=202728'
 ].map(nome => new URL(nome, raiz).href);
 const inicio = new URL('index.html', raiz).href;
 let bloqueado = raiz.protocol !== 'https:' || raiz.href !== self.registration.scope;

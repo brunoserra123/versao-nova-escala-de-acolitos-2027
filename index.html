@@ -12,11 +12,11 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="marca.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="escala.css?v=202727">
-  <link rel="stylesheet" href="coordenacao.css?v=202727">
-  <link rel="stylesheet" href="painel.css?v=202727">
-  <link rel="stylesheet" href="guia.css?v=202727">
-  <link rel="stylesheet" href="presencial.css?v=202727">
+  <link rel="stylesheet" href="escala.css?v=202728">
+  <link rel="stylesheet" href="coordenacao.css?v=202728">
+  <link rel="stylesheet" href="painel.css?v=202728">
+  <link rel="stylesheet" href="guia.css?v=202728">
+  <link rel="stylesheet" href="presencial.css?v=202728">
 </head>
 <body>
   <a href="#calendario" class="skip">Ir para os horários</a>
@@ -107,7 +107,7 @@
     <div class="guia-atalhos">
       <button type="button" id="generateCodes" aria-haspopup="dialog" aria-controls="sheet" hidden><i data-icon="plus"></i>Cadastrar usuários</button>
       <div class="guia-dica" id="guiaDica" hidden>
-        <span>Primeira vez aqui? Veja o passo a passo.</span>
+        <span>Primeira vez? Toque em “Como usar” e veja em um minuto.</span>
         <button type="button" id="guiaPular">Agora não</button>
       </div>
       <button type="button" id="abrirPresencial" aria-haspopup="dialog" hidden><i data-icon="qr"></i>QR Code · Primeiro acesso</button>
@@ -163,7 +163,7 @@
           <button data-filter="weekend" aria-pressed="true">Fim de semana</button>
           <button data-filter="sunday" aria-pressed="false">Domingos</button>
           <button data-filter="all" aria-pressed="false">Todos os dias</button>
-          <button id="quickRepeat" aria-label="Repetir horário" title="Repetir horário"><i data-icon="repeat"></i></button>
+          <button id="quickRepeat" aria-label="Marcar em outras datas" title="Marcar em outras datas"><i data-icon="repeat"></i></button>
         </div>
         <div class="availability">
           <button type="button" id="onlyOpen" aria-pressed="false" aria-controls="days">
@@ -180,7 +180,7 @@
           <button class="text-action" id="manageMine" hidden>Gerenciar minhas missas</button>
         </section>
         <section class="panel" id="repeatBox">
-          <div class="rail-heading"><i data-icon="repeat"></i><h2>Repetir horário</h2></div>
+          <div class="rail-heading"><i data-icon="repeat"></i><h2>Marcar em outras datas</h2></div>
           <p>Marque o mesmo horário em várias datas deste mês.</p>
           <button class="cta" id="repeat">Escolher datas</button>
         </section>
@@ -188,7 +188,7 @@
     </div>
     </div>
     <footer>Paróquia Nossa Senhora do Perpétuo Socorro
-      <div class="app-release">Versão <span id="appVersion">2027.27</span></div>
+      <div class="app-release">Versão <span id="appVersion">2027.28</span></div>
     </footer>
   </main>
   <dialog id="updateDialog" aria-labelledby="updateTitle" aria-describedby="updateText updateWarning">
@@ -213,17 +213,17 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript>Ative o JavaScript no navegador para usar a escala.</noscript>
-  <script src="config-escala.js?v=202727"></script>
-  <script src="rede.js?v=202727"></script>
-  <script src="dados.js?v=202727"></script>
-  <script src="agenda.js?v=202727"></script>
-  <script src="coordenacao.js?v=202727"></script>
-  <script src="importar-equipe.js?v=202727"></script>
-  <script src="planilha-equipe.js?v=202727"></script>
-  <script src="qrcode.js?v=202727"></script>
-  <script src="painel.js?v=202727"></script>
-  <script src="guia.js?v=202727"></script>
-  <script src="presencial.js?v=202727"></script>
-  <script src="escala-planilha.js?v=202727"></script>
+  <script src="config-escala.js?v=202728"></script>
+  <script src="rede.js?v=202728"></script>
+  <script src="dados.js?v=202728"></script>
+  <script src="agenda.js?v=202728"></script>
+  <script src="coordenacao.js?v=202728"></script>
+  <script src="importar-equipe.js?v=202728"></script>
+  <script src="planilha-equipe.js?v=202728"></script>
+  <script src="qrcode.js?v=202728"></script>
+  <script src="painel.js?v=202728"></script>
+  <script src="guia.js?v=202728"></script>
+  <script src="presencial.js?v=202728"></script>
+  <script src="escala-planilha.js?v=202728"></script>
 </body>
 </html>
