@@ -758,3 +758,11 @@ select.field{appearance:none;padding-right:34px;background:linear-gradient(45deg
   .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
   .slot{padding:10px 11px}
 }
+/* Celular primeiro: ações da missa com alvo de toque maior e a principal em destaque */
+@media(max-width:780px){
+  .choice-actions{flex-wrap:wrap;gap:8px}
+  .choice-actions button{min-height:44px;flex:1 1 auto}
+  .choice-actions .red{order:-1}
+  #accessGoogle{opacity:.8;font-size:.9rem}
+  .guia-dica span{font-size:.92rem}
+}
